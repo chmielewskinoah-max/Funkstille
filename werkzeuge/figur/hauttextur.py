@@ -8,7 +8,7 @@ def kopf_uv(uv):
     """Original-UV (v nach unten) -> neue UV: das Gesicht bekommt den meisten Platz"""
     a = (uv[:, 0]-U0)/(U1-U0); b = (uv[:, 1]-V0)/(V1-V0)
     return np.stack([warp(a, .36, .86, .80), warp(b, .335, .665, .64)], 1)*.992+.004
-def male(p, n, uv_neu, uv_alt, T, lm, N=2048, haar=(.055, .034, .022), skin='skin_young_caucasian_female2.jpg', A=None):
+def male(p, n, uv_neu, uv_alt, T, lm, N=2048, haar=(.055, .034, .022), skin='skin_young_caucasian_female2.jpg', A=None, foto=False):
     w, da = raster(uv_neu, T, np.concatenate([p, n, uv_alt], 1), N); w = fuelle(w, da)
     P, Nn, UA = w[..., :3], w[..., 3:6], w[..., 6:8]
     im = np.asarray(Image.open(A+'/textures/'+skin).convert('RGB')).astype(np.float32)/255; im = im**2.2
@@ -25,6 +25,7 @@ def male(p, n, uv_neu, uv_alt, T, lm, N=2048, haar=(.055, .034, .022), skin='ski
     f = f*(haut/mittel)**.85
     nz = rauschen3(q, .018, 1).reshape(N, N); nf = rauschen3(q, .0035, 2, 3).reshape(N, N)
     f = f*(1+.05*nz[..., None]*np.array([.6, 1, 1.1])+.035*nf[..., None])
+    if foto: lippe = lippe*0
     # Lippen: zartes Rosé, mit feinen senkrechten Linien
     linien = np.sin(x/.00062 + 2.2*rauschen3(q, .004, 5, 2).reshape(N, N))*.5+.5
     lf = np.array([.275, .084, .072])*(.80+.24*nd.gaussian_filter(linien, 1.2)+.10*nz)[..., None]
@@ -43,24 +44,25 @@ def male(p, n, uv_neu, uv_alt, T, lm, N=2048, haar=(.055, .034, .022), skin='ski
     # Lid: dunkler Saum am Wimpernkranz, sanfter Schatten in der Lidfalte
     au = lm['auge']; e = np.hypot((ax-au[0])/lm['lid'][0], (y-au[1])/lm['lid'][1])
     lid = np.exp(-((e-1.0)/.17)**2)*(.55+.45*stufe(-.002, .003, y-au[1]))*(z > au[2]-.03)
-    f = f*(1-.16*np.clip(np.exp(-((ax-au[0]-.002)/.019)**2-((y-au[1]-.0080)/.0052)**2), 0, 1)[..., None]*np.array([.75, .85, .85])*(z > au[2]-.03)[..., None])
-    f = f*(1-lid[..., None]*np.array([.68, .66, .62]))
+    if not foto: f = f*(1-.16*np.clip(np.exp(-((ax-au[0]-.002)/.019)**2-((y-au[1]-.0080)/.0052)**2), 0, 1)[..., None]*np.array([.75, .85, .85])*(z > au[2]-.03)[..., None])
+    if not foto: f = f*(1-lid[..., None]*np.array([.68, .66, .62]))
     # Schatten aus der Form (vorgerechnet)
     # Augenbrauen: jedes Haar einzeln gemalt
     gr = 2; br = Image.new('L', (N*gr, N*gr), 0); zd = ImageDraw.Draw(br); r = np.random.default_rng(4)
     vorn = np.where(da.reshape(-1) & (z.reshape(-1) > au[2]-.035) & (np.abs(y.reshape(-1)-lm['braue'][0][1]) < .02))[0]; baum = cKDTree(q[vorn][:, :2])
     def uvv(pt): d, i = baum.query(pt); return np.stack([vorn[i] % N, vorn[i]//N], -1)*gr+gr/2
     K = np.array(lm['braue']); tk = np.linspace(0, 1, len(K)); K[:, 1] += np.interp(tk, [0, .3, .65, 1], [.0022, .0004, .0002, .0034]); K[:, 2] *= np.interp(tk, [0, .25, .5, 1], [.60, .80, .88, 1.05])                                  # Mittellinie innen -> außen: x, y, halbe Höhe
-    for seite in (1, -1):
-        m = 800; t = r.uniform(0, 1, m)**.9; mx = np.interp(t, np.linspace(0, 1, len(K)), K[:, 0]); my = np.interp(t, np.linspace(0, 1, len(K)), K[:, 1]); mh = np.interp(t, np.linspace(0, 1, len(K)), K[:, 2])*1.12
-        o = r.uniform(-1, 1, m); wink = np.radians(np.interp(t, [0, .12, .35, .7, 1], [82, 58, 30, 8, -12]))-o*.42*np.interp(t, [0, .3, 1], [.3, 1, .7]) + r.normal(0, .10, m)
-        l = np.interp(t, [0, .15, .6, 1], [.0050, .0062, .0060, .0042])*r.uniform(.7, 1.15, m)
-        px, py = mx, my+o*mh
-        pk = [np.stack([seite*(px+np.cos(wink-.25*s)*l*(s-.35)), py+np.sin(wink-.25*s)*l*(s-.35)], -1) for s in np.linspace(0, 1, 6)]
-        uvk = np.stack([uvv(k) for k in pk], 1); hell = r.uniform(.55, 1., m)*np.interp(t, [0, .1, .25, .85, 1], [.45, .75, 1, .95, .6])
-        for i in range(m):
-            if np.abs(np.diff(uvk[i], axis=0)).max() > 40*N/1024*gr: continue
-            for j in range(5): zd.line([tuple(uvk[i, j]), tuple(uvk[i, j+1])], fill=int(255*hell[i]*[.7, 1, 1, .8, .45][j]), width=max(1, round([4, 4, 4, 3, 2][j]*N/2048*1.15)))
+    if not foto:
+     for seite in (1, -1):
+         m = 800; t = r.uniform(0, 1, m)**.9; mx = np.interp(t, np.linspace(0, 1, len(K)), K[:, 0]); my = np.interp(t, np.linspace(0, 1, len(K)), K[:, 1]); mh = np.interp(t, np.linspace(0, 1, len(K)), K[:, 2])*1.12
+         o = r.uniform(-1, 1, m); wink = np.radians(np.interp(t, [0, .12, .35, .7, 1], [82, 58, 30, 8, -12]))-o*.42*np.interp(t, [0, .3, 1], [.3, 1, .7]) + r.normal(0, .10, m)
+         l = np.interp(t, [0, .15, .6, 1], [.0050, .0062, .0060, .0042])*r.uniform(.7, 1.15, m)
+         px, py = mx, my+o*mh
+         pk = [np.stack([seite*(px+np.cos(wink-.25*s)*l*(s-.35)), py+np.sin(wink-.25*s)*l*(s-.35)], -1) for s in np.linspace(0, 1, 6)]
+         uvk = np.stack([uvv(k) for k in pk], 1); hell = r.uniform(.55, 1., m)*np.interp(t, [0, .1, .25, .85, 1], [.45, .75, 1, .95, .6])
+         for i in range(m):
+             if np.abs(np.diff(uvk[i], axis=0)).max() > 40*N/1024*gr: continue
+             for j in range(5): zd.line([tuple(uvk[i, j]), tuple(uvk[i, j+1])], fill=int(255*hell[i]*[.7, 1, 1, .8, .45][j]), width=max(1, round([4, 4, 4, 3, 2][j]*N/2048*1.15)))
     brauen = np.asarray(br.resize((N, N), Image.LANCZOS)).astype(np.float32)/255; unter = nd.gaussian_filter(brauen, 9*N/1024)
     bf = np.array(haar)*.26; f = f*(1-np.clip(unter*.9, 0, .5)[..., None])+bf*np.clip(unter*.9, 0, .5)[..., None]; f = f*(1-brauen[..., None]*.92)+bf*brauen[..., None]*.92
     # Kopfhaut unter den Haaren dunkel, am Rand weich in feine Haare auslaufend
@@ -76,7 +78,7 @@ def male(p, n, uv_neu, uv_alt, T, lm, N=2048, haar=(.055, .034, .022), skin='ski
     # Rauheit: Lippen und T-Zone glänzen etwas mehr
     tz = np.clip(fleck((0, lm['nase'][1]+.012, lm['nase'][2]), (.012, .03, .03))+fleck((0, lm['auge'][1]+.045, lm['nase'][2]-.02), (.03, .02, .03))*.6, 0, 1)
     rau = .455-.10*tz-.17*lippe+.05*por+.04*nz+.12*brauen; rau = rau*(1-kh)+kh
-    return dict(farbe=f, normal=nor, rau=rau, lippe=lippe, P=P, da=da, poren=por, mittel=mittel)
+    return dict(farbe=f, normal=nor, rau=rau, lippe=lippe, P=P, da=da, poren=por, mittel=mittel, Nn=Nn, kh=kh, tx=tx, ty=ty, h=h)
 def srgb(f): return (np.clip(f, 0, 1)**(1/2.2)*255+.5).astype(np.uint8)
 
 HAUTTON = np.array([.445, .236, .136])

@@ -2,3 +2,4 @@ node_modules/
 __pycache__/
 werkzeuge/figur/vorlage/
 werkzeuge/figur/venv/
+werkzeuge/ref/

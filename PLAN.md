@@ -8,7 +8,8 @@ Nach jedem Schritt wird auf dem iPad getestet. Erst danach kommt der nächste.
 | App | Symbol, Vollbild, offline spielen, automatische Updates über GitHub Pages | fertig |
 | 1b | Neues Gelände nach deinen Referenzbildern: Berghang statt Schneeband, Felsen, Start in einer Rinne mit Zelt, tiefe Sonne | fertig |
 | 1c | Kamera rundherum drehbar, Bild bis zum unteren Rand, Hängegletscher und gefrorene Wasserfälle am Übergang, neuer Berghang mit Gletscher gegenüber | fertig |
-| 2 | Mara: Gesicht und Figur nach deinen Bildern, zwei Outfits, neuer Gang, Ansicht „Mara ansehen“ | fertig, wartet auf deinen Test |
+| 2 | Mara: Gesicht und Figur nach deinen Bildern, zwei Outfits, neuer Gang, Ansicht „Mara ansehen“ | fertig |
+| 2b | Maras Gesicht direkt nach den Bildern, Blick, Brauen, Lippen, offenes Haar, lockerer Schlauchschal, neue Skibrille | fertig, wartet auf deinen Test |
 | 3 | Funkspruch mit Untertiteln, Windböen, dichterer Sturm, Windgeräusche | offen |
 | 4 | Balancierstelle über dem Abgrund | offen |
 | 5 | Kletterstelle mit Eispickel | offen |

@@ -31,12 +31,12 @@ export class Bewegung {
     this.oben = knochen.schienbeinL.position.length(); this.unten = knochen.fussL.position.length();
     this.beine = [1, -1].map((s) => ({ s, n: s > 0 ? 'L' : 'R', versatz: s > 0 ? 0 : 0.5, amBoden: true, hoch: 0 }));
     this.phase = 0; this.gehen = 0; this.zeit = 0; this.falle = 0; this.steig = 0;
-    this.lid = 0; this.naechstesBlinzeln = 2; this.zopf = { x: 0, z: 0, vx: 0, vz: 0 };
+    this.lid = 0; this.naechstesBlinzeln = 2;
     this.blickX = this.blickY = 0; this.auge = { x: 0, y: 0, wechsel: 0 };
     this.beiSchritt = null;
   }
 
-  neuAnfang() { this.falle = 0; this.gehen = 0; this.steig = 0; Object.assign(this.zopf, { x: 0, z: 0, vx: 0, vz: 0 }); for (const b of this.beine) b.hoch = 0; }
+  neuAnfang() { this.falle = 0; this.gehen = 0; this.steig = 0; for (const b of this.beine) b.hoch = 0; }
 
   // ---------- kleine Helfer ----------
   /** dreht einen Knochen aus der Ruhelage; Achsen wie beim Körper: x = nicken, y = drehen, z = zur Seite */
@@ -83,20 +83,21 @@ export class Bewegung {
     for (const [n, a, b, d] of [['bauch', 0.35, 0.2, 0.4], ['ruecken', 0.35, 0.4, 0.35], ['brust', 0.30, 0.4, 0.25]]) this.aussen(n, vor * a * (1 - f), 0.20 * c * b, seite * d);
 
     // ---------- Kopf und Blick ----------
-    let kx = -vor * 0.55 + 0.02 + 0.13 * kraft, ky = -0.09 * c + (Math.sin(zeit * 0.43) * 0.17 + Math.sin(zeit * 0.19 + 2) * 0.12) * steht, ax, ay;
+    let kx = -vor * 0.55 + 0.02 + 0.13 * kraft, ky = -0.09 * c + (Math.sin(zeit * 0.43) * 0.17 + Math.sin(zeit * 0.19 + 2) * 0.12) * steht, ax, ay, zueinander = 0;
     this.auge.wechsel -= dt;
     if (this.auge.wechsel < 0) { this.auge.wechsel = 0.8 + Math.random() * 2.6; this.auge.x = (Math.random() - 0.5) * 0.10; this.auge.y = (Math.random() - 0.5) * 0.34; }
     ax = this.auge.x; ay = this.auge.y;
     if (z.schauAuf) { // jemanden ansehen: der Kopf dreht ein Stück mit, den Rest machen die Augen
-      this.objekt.updateWorldMatrix(true, false); V.copy(z.schauAuf); this.objekt.worldToLocal(V).sub(W.set(0, 1.64, 0.06));
+      this.objekt.updateWorldMatrix(true, false); V.copy(z.schauAuf); this.objekt.worldToLocal(V).sub(W.set(0, 1.688, 0.11)); // von den Augen aus
       const seitlich = Math.atan2(V.x, V.z), hoch = Math.atan2(V.y, Math.hypot(V.x, V.z)), da = weich(2.0, 1.3, Math.abs(seitlich));
       this.blickY += (klemme(seitlich * 0.55, -0.55, 0.55) * da - this.blickY) * (1 - Math.exp(-dt * 3)); this.blickX += (klemme(-hoch * 0.4, -0.2, 0.2) * da - this.blickX) * (1 - Math.exp(-dt * 3));
       kx = 0.02 + this.blickX + atem * 0.004 + Math.sin(zeit * 0.5) * 0.010; ky = this.blickY + Math.sin(zeit * 0.37) * 0.025;
       ax = klemme(-hoch - kx, -0.30, 0.30) * da; ay = klemme(seitlich - ky - 0.02 * Math.sin(zeit * 0.37), -0.50, 0.50) * da;
+      zueinander = 0.5 * Math.atan(0.030 / Math.max(0.35, V.length())) * da; // die Augen drehen sich leicht zueinander; mit 1.0 wirkt es schon wie Schielen
     }
     const kz = -seite * 0.5;
     this.aussen('hals', kx * 0.45, ky * 0.4, kz * 0.5); this.aussen('kopf', kx * 0.55, ky * 0.6, kz * 0.5);
-    for (const n of ['augeL', 'augeR']) this.innen(n, ax, ay);
+    this.innen('augeL', ax, ay - zueinander); this.innen('augeR', ax, ay + zueinander);
     this.blinzle(dt, z.schauAuf ? 0 : kraft, g, atem);
 
     // ---------- Beine: der Fuß folgt einer Bahn, Knie und Hüfte werden dazu ausgerechnet ----------
@@ -142,11 +143,6 @@ export class Bewegung {
       const faust = mische(0.10, 0.34, g) + 0.25 * kraft * steht;
       for (let i = 2; i <= 5; i++) { this.innen(`finger${i}_1${n}`, 0, 0, b.s * -faust * 0.8); this.innen(`finger${i}_2${n}`, 0, 0, b.s * -faust * 1.3); this.innen(`finger${i}_3${n}`, 0, 0, b.s * -faust); }
     }
-
-    // ---------- Pferdeschwanz: schwingt nach, weht im Wind ----------
-    const zf = this.zopf, zielX = -wVorn * 0.5 + 0.10 * g * Math.sin(w * 2) - vor * 0.5, zielZ = wSeite * 0.6 - 0.16 * s - ky * 0.15;
-    zf.vx += ((zielX - zf.x) * 60 - zf.vx * 7) * dt; zf.vz += ((zielZ - zf.z) * 60 - zf.vz * 7) * dt; zf.x += zf.vx * dt; zf.z += zf.vz * dt;
-    [0.35, 0.5, 0.45, 0.4].forEach((a, i) => this.aussen(`zopf${i + 1}`, -zf.x * a + Math.sin(zeit * 5 - i) * 0.04 * kraft, 0, zf.z * a + Math.sin(zeit * 6.3 - i * 1.2) * 0.07 * kraft));
   }
 
   /** Blinzeln, Augen zukneifen im Sturm, Atmen durch den Mund */

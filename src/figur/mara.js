@@ -18,8 +18,8 @@ const ORDNER = 'figur/';
 const lader = new GLTFLoader();
 const SCHAL_ORT = [0.107, 1.526, 0.040]; // hier kommt der Schal unter dem Kragen heraus (linke Schulter)
 const ohneZahl = (name) => name.replace(/_\d+$/, '');
-const HAARE = { offen: ['haar', 'zopf', 'straehnen', 'haargummi'], muetze: [] };
-const WIRFT_SCHATTEN = /^(haut|koerper|kleid_|haar$|zopf|teile_schuhe|teile_pickel|teile_hand)/;
+const HAARE = { offen: ['haar', 'straehnen'], muetze: [] };
+const WIRFT_SCHATTEN = /^(haut|koerper|kleid_|haar$|teile_schuhe|teile_pickel|teile_hand)/;
 
 /** Welches Material zu welchem Teil der 3D-Datei gehört */
 function material(name) {
@@ -30,7 +30,7 @@ function material(name) {
   if (name === 'wimpern') return stoffe.wimpern(ORDNER);
   if (name === 'fell') return stoffe.haar(ORDNER, 'haar.webp', { ton: F.fell, hell: F.fellHell, glanz: F.fellGlanz, staub: 0.9, lose: 0.010 });
   if (name === 'straehnen' || name === 'haar_berg') return stoffe.haar(ORDNER, 'haar.webp', { lose: 0.040 });
-  if (name === 'haar' || name === 'zopf') return stoffe.haar(ORDNER, 'haar.webp');
+  if (name === 'haar') return stoffe.haar(ORDNER, 'haar.webp');
   if (name === 'glas') return stoffe.glas();
   if (name === 'kleid_berg') return stoffe.stoff(ORDNER, { bild: 'berg', seiten: THREE.DoubleSide });
   if (name === 'kleid_pack') return stoffe.stoff(ORDNER, { bild: 'pack', seiten: THREE.DoubleSide });
@@ -49,7 +49,7 @@ export async function ladeMara(kleid) {
     if (!skelett) { skelett = liste.find((m) => m.isSkinnedMesh).skeleton; objekt.add(skelett.bones[0]); }
     for (const m of liste) {
       m.name = ohneZahl(m.name);
-      const art = m.name.startsWith('auge') ? 'auge' : m.name.startsWith('teile') || m.name === 'haargummi' ? 'teile' : m.name;
+      const art = m.name.startsWith('auge') ? 'auge' : m.name.startsWith('teile') ? 'teile' : m.name;
       if (!materialien.has(art)) materialien.set(art, material(art === 'teile' ? 'teile' : m.name));
       m.material = materialien.get(art);
       if (art === 'teile' && !m.geometry.attributes.color) { // ein einfarbiges Teil: schwarz
@@ -57,6 +57,7 @@ export async function ladeMara(kleid) {
       }
       m.bind(skelett, m.bindMatrix); // alle Teile hängen am selben Skelett
       m.frustumCulled = false; m.receiveShadow = true; m.castShadow = WIRFT_SCHATTEN.test(m.name);
+      if (m.name.startsWith('auge')) m.receiveShadow = false; // Schattenkanten auf dem Augapfel sehen unruhig aus
       if (m.name === 'wimpern') m.renderOrder = 2;
       objekt.add(m);
     }

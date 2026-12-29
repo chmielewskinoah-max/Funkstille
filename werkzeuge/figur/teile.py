@@ -7,6 +7,8 @@ def zutat(name, p):
     return q, a['faceVerts'].reshape(-1, 4).astype(int), a['uvs'].reshape(-1, 2), a['faceUVs'].reshape(-1, 4).astype(int), m
 REG = B['regions']; KOERPER = REG != 255
 P = form(gewichte()); BODEN = P[KOERPER][:, 1].min(); P = (P - [0, BODEN, 0])/10   # Meter, Füße bei 0
+_gf = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gesicht_form.npz')
+if os.path.exists(_gf): P = P+np.load(_gf)['d']      # freie Feinform aus passform.py, an die Referenzbilder angepasst
 # ---------- Skelett: aus 163 Knochen werden gut 50 ----------
 ZU = {}
 for b in META['bones']:

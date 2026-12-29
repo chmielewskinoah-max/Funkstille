@@ -63,5 +63,5 @@ Automatischer Test: `node werkzeuge/test.mjs` (braucht Playwright).
 
 - **Three.js** (3D-Technik, auch der `GLTFLoader`): MIT-Lizenz, siehe `lib/THREE-LIZENZ.txt`
 - **Barlow** und **Barlow Condensed** (Schrift): SIL Open Font License, siehe `lib/schrift/LIZENZ.txt`
-- **Mara**: Der Grundkörper kommt von **MakeHuman** und ist gemeinfrei (CC0), siehe `figur/LIZENZ-MakeHuman.txt`. Gesicht, Haare, Kleidung und Ausrüstung sind für dieses Spiel gebaut.
+- **Mara**: Der Grundkörper kommt von **MakeHuman** und ist gemeinfrei (CC0), siehe `figur/LIZENZ-MakeHuman.txt`. Haare, Kleidung und Ausrüstung sind für dieses Spiel gebaut. Gesichtsform und Gesichtshaut sind nach zwei eigenen, mit ChatGPT erstellten Bildern einer erfundenen Person gemacht.
 - Landschaft, Schnee und Muster berechnet das Spiel selbst, das App-Symbol ist selbst gezeichnet.

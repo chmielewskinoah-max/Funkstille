@@ -4,7 +4,7 @@
 //  Welche Kleidung sie trägt, steht im Level:  kleidung: 'berg'
 //
 //  datei     3D-Datei im Ordner "figur"
-//  haare     welche Haare zu sehen sind (offen = Pferdeschwanz, muetze = nur Strähnen unter der Mütze)
+//  haare     welche Haare zu sehen sind (offen = offenes Haar, muetze = nur Strähnen unter der Mütze)
 //  schal     weht der rote Schal der Großmutter mit?
 // ============================================================
 export const KLEIDUNG = {

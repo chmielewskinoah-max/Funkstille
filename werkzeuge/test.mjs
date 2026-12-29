@@ -215,11 +215,11 @@ async function teilMara() {
   const sichtbar = () => seite.evaluate(() => { const l = []; spiel.mara.objekt.traverse((o) => { if (o.isMesh && o.visible) l.push(o.name); }); return l; });
   const warte = () => seite.waitForFunction(() => !spiel.betrachter.beschaeftigt, null, { timeout: 20000 });
   const imSpiel = await sichtbar();
-  pruefe('Im Spiel trägt Mara die Bergausrüstung', imSpiel.includes('kleid_berg') && imSpiel.includes('haut') && !imSpiel.includes('zopf') && !imSpiel.includes('koerper'));
+  pruefe('Im Spiel trägt Mara die Bergausrüstung', imSpiel.includes('kleid_berg') && imSpiel.includes('haut') && !imSpiel.includes('haar') && !imSpiel.includes('koerper'));
   await seite.click('#maraknopf'); await warte();
   await seite.getByRole('button', { name: 'Leichte Kleidung' }).click(); await warte();
   const leicht = await sichtbar();
-  pruefe('„Mara ansehen“ wechselt die Kleidung', ['kleid_top', 'kleid_hose', 'koerper', 'zopf'].every((n) => leicht.includes(n)) && !leicht.includes('kleid_berg') && !leicht.includes('kleid_pack'));
+  pruefe('„Mara ansehen“ wechselt die Kleidung', ['kleid_top', 'kleid_hose', 'koerper', 'haar'].every((n) => leicht.includes(n)) && !leicht.includes('kleid_berg') && !leicht.includes('kleid_pack'));
   const fehltAn = await seite.evaluate(() => { spiel.betrachter.aktualisiere(1 / 60); spiel.betrachter.zeichne(); const { x, y, z } = spiel.mara.knochen.kopf.getWorldPosition(spiel.kamera.kamera.position.clone()); return ![x, y, z].every(Number.isFinite) || y < 1.4 || y > 1.7; });
   pruefe('Mara steht aufrecht in der Ansicht', !fehltAn);
   await seite.getByRole('button', { name: 'Zurück' }).click(); await seite.waitForFunction(() => !spiel.betrachter.offen);

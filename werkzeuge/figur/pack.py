@@ -36,22 +36,26 @@ k_ = at.dazu(kapuze, (0, 0, .5, .5), 56, 48, h_kap, f_kap); vk_ = k_[4][:, 1]; t
 # ---------- Kragen: steht vorn offen ----------
 def kragen(u, v):
     ph = np.radians(-158+316*u)+np.pi*0; ph = ph+np.pi; ph_v = np.radians(180-(158-10*v)) ; w_ = np.pi+np.radians((u-.5)*2*(158-11*np.clip(v*2, 0, 1)*1.0)); auss = np.interp(v, [0, .42, .5, .58, 1], [1, 1, .5, 0, 0]); hoch = np.interp(v, [0, .42, .5, .58, 1], [0, .92, 1, .92, .15])
-    s_, c = np.sin(w_), np.cos(w_); vorn = np.clip(c, 0, 1); r0 = .112+.010*hoch+.018*vorn*hoch-.012*np.clip(-c, 0, 1); r = r0+(auss-.5)*.026*(1+.5*np.sin(hoch*np.pi)); y0 = 1.484-.034*vorn**1.5-.004*np.abs(s_)+.012*np.clip(-c, 0, 1); H_ = .098-.030*vorn+.01*np.clip(-c, 0, 1)
+    s_, c = np.sin(w_), np.cos(w_); vorn = np.clip(c, 0, 1); hoch = hoch*(.30+.70*stufe(0, .055, np.minimum(u, 1-u))); r0 = .112+.010*hoch+.018*vorn*hoch-.012*np.clip(-c, 0, 1); r = r0+(auss-.5)*.026*(1+.5*np.sin(hoch*np.pi)); y0 = 1.484-.034*vorn**1.5-.004*np.abs(s_)+.012*np.clip(-c, 0, 1); H_ = .098-.030*vorn+.01*np.clip(-c, 0, 1)
     p = np.stack([r*s_*1.02, y0+H_*hoch, .012+r*c*1.0+.012*vorn], -1); k1 = knautsch(p, .8); return p+np.stack([s_, 0*s_, c], -1)*(k1*(auss-.5)*2)[..., None]
 f_krag = lambda u, v, Q, Nq, h: (lambda inn: schnee((ORANGE*(1+.12*rauschen3(Q, .05, 47, 3)[..., None]))*(1-inn)+SCHWARZ*1.3*inn, Q, Nq, h, .9, 71))(stufe(.515, .53, v)[..., None])
 kr = at.dazu(kragen, (.5, .75, 1, 1), 60, 14, lambda u, v, Q, Nq: knitter(Q)-.0016*np.exp(-((v-.40)/.012)**2), f_krag); TUCH.append(kr[:4]+(np.tile(BRUST*.8+HALS*.2, (len(kr[0]), 1)),))
 # ---------- Schlauchschal ----------
 gu, gv = np.meshgrid(np.linspace(0, 2*np.pi, 73), np.linspace(0, 1, 24), indexing='ij'); GG = np.zeros(gu.shape+(3,))
 for i in range(73):
-    c, s_ = np.cos(gu[i, 0]), np.sin(gu[i, 0]); oben = np.interp(c, [-1, -.2, .35, .75, 1], [1.660, 1.655, 1.628, 1.600, 1.594])
+    c, s_ = np.cos(gu[i, 0]), np.sin(gu[i, 0]); oben = np.interp(c, [-1, -.2, .35, .75, 1], [1.660, 1.655, 1.632, 1.609, 1.605])
     for j in range(24):
         yy = 1.462+(oben-1.462)*gv[i, j]; m0 = np.array([0, yy, np.interp(yy, [1.46, 1.56, 1.62], [.010, .035, .045])]); h_ = koerperbaum.ray_cast(Vector(m0+np.array([s_, 0, c])*.16), Vector([-s_, 0, -c]), .16); r_ = .16-h_[3] if h_[0] is not None else .05; GG[i, j] = m0+np.array([s_, 0, c])*(min(r_, .125)+.0075)
 rad_ = np.linalg.norm((GG-np.stack([0*gv, GG[..., 1], np.interp(GG[..., 1], [1.46, 1.56, 1.62], [.010, .035, .045])], -1)), axis=-1)
 for _ in range(10): rad_[:-1] = np.maximum(rad_[:-1], (np.roll(rad_[:-1], 1, 0)+np.roll(rad_[:-1], -1, 0))/2-.0002); rad_[-1] = rad_[0]; rad_[:, 1:-1] = np.maximum(rad_[:, 1:-1]*.6+.4*(rad_[:, 2:]+rad_[:, :-2])/2, rad_[:, 1:-1]*.995)
 from scipy.interpolate import RectBivariateSpline; sR = RectBivariateSpline(gu[:, 0], gv[0], rad_, kx=3, ky=3, s=2e-5); sY = RectBivariateSpline(gu[:, 0], gv[0], GG[..., 1], kx=3, ky=3)
+SCHAL_WEITE = [(0, .108), (.30, .1060), (.62, .1000), (.86, .0930), (1, .0900)]      # Höhe (0 unten, 1 Rand am Kinn) -> Weite in Metern
 def schlauch(u, v):
-    w_ = 2*np.pi*(u % 1); r = sR(w_, v, grid=False); yy = sY(w_, v, grid=False); z0 = np.interp(yy, [1.46, 1.56, 1.62], [.010, .035, .045]); c, s_ = np.cos(w_), np.sin(w_); p = np.stack([r*s_, yy, z0+r*c], -1); f_ = grat(rauschen3(np.stack([p[..., 0]/.07, p[..., 1]/.021+.8*np.sin(w_*2)*.3, p[..., 2]/.07], -1), 1., 37, 2), 1.2)*.0058*stufe(.0, .12, v)*stufe(1., .9, v)+.0025*stufe(.93, .985, v); return p+np.stack([s_, 0*s_, c], -1)*f_[..., None]
-gs = at.dazu(schlauch, (0, .75, .5, 1), 64, 26, lambda u, v, Q, Nq: knitter(Q, .6)-.0014*np.exp(-((v-.93)/.006)**2)+.00018*np.sin(Q[..., 1]*4200), lambda u, v, Q, Nq, h: schnee(melange(Q, [.034, .036, .040], .2), Q, Nq, h, .8, 81)); tv = gs[4][:, 1]; TUCH.append(gs[:4]+(misch(np.tile(BRUST, (len(tv), 1)), np.tile(KOPF*.75+HALS*.25, (len(tv), 1)), stufe(.15, .85, tv)),))
+    w_ = 2*np.pi*(u % 1); c = np.cos(w_); yy = sY(w_, v, grid=False)+.006*stufe(.6, 1, v)*np.clip(c, 0, 1); weit = np.interp(v, *zip(*SCHAL_WEITE))*(1-.05*np.abs(np.sin(w_))-.13*np.clip(-c, 0, 1)); eng = sR(w_, v, grid=False)+.0045; r = .5*(eng+weit+np.sqrt((eng-weit)**2+.008**2))
+    # drei schwere Falten legen sich vorn übereinander
+    for v0, sch, st in ((.26, .10, .0085), (.52, -.12, .0095), (.76, .08, .0070)): d_ = v-v0-sch*np.sin(w_+v0*9)*.55; r = r+st*np.where(d_ > 0, np.exp(-(d_/.050)**2), np.exp(-(d_/.115)**2))*(.72+.28*np.sin(w_*3+v0*20))
+    r = r+.004*np.clip(c, 0, 1)*stufe(.6, .9, v)-.004*stufe(.95, 1., v)*np.clip(.3-c, 0, 1); z0 = np.interp(yy, [1.46, 1.56, 1.62], [.010, .035, .045]); c, s_ = np.cos(w_), np.sin(w_); p = np.stack([r*s_, yy, z0+r*c], -1); f_ = grat(rauschen3(np.stack([p[..., 0]/.07, p[..., 1]/.021+.8*np.sin(w_*2)*.3, p[..., 2]/.07], -1), 1., 37, 2), 1.2)*.0042*stufe(.0, .12, v)*stufe(1., .9, v); return p+np.stack([s_, 0*s_, c], -1)*f_[..., None]
+gs = at.dazu(schlauch, (0, .75, .5, 1), 72, 44, lambda u, v, Q, Nq: knitter(Q, .6)-.0014*np.exp(-((v-.93)/.006)**2)+.00018*np.sin(Q[..., 1]*4200), lambda u, v, Q, Nq, h: schnee(melange(Q, [.034, .036, .040], .2), Q, Nq, h, .8, 81)); tv = gs[4][:, 1]; TUCH.append(gs[:4]+(misch(np.tile(BRUST, (len(tv), 1)), np.tile(KOPF*.75+HALS*.25, (len(tv), 1)), stufe(.15, .85, tv)),))
 # ---------- Rucksack ----------
 RM = np.array([0, 1.275, -.245]); eck = lambda t, k: np.sign(t)*np.abs(t)**k
 def sack(u, v):
@@ -92,7 +96,7 @@ for t_ in steck(bg[12]+[0, 0, .004], X_, Y_, Z_, .024, .0125): S.dazu(t_, KUNST,
 m, vo, ho = funk; se = np.cross(ho, vo); Af = np.stack([se, ho, vo], 1); m = m+vo*.020; S.dazu(kasten(m, [.0255, .046, .0145], .005, Af), [.026, .027, .029, .32], trR.W); S.dazu(kasten(m+vo*.0142+ho*.018, [.017, .011, .0016], .0012, Af), [.05, .07, .06, .7], trR.W)
 for i in range(4): S.dazu(kasten(m+vo*.0145-ho*(.006+.008*i), [.015, .0014, .0012], .0008, Af), [.008, .008, .009, .1], trR.W)
 S.dazu(rohr(np.array([m+ho*.044+se*.014, m+ho*.125+se*.014]), .0042, k=8), [.012, .012, .013, .2], trR.W); S.dazu(rohr(np.array([m+ho*.044-se*.010, m+ho*.057-se*.010]), .0062, k=12), OR, trR.W); S.dazu(gurt(np.array([m+vo*.0155+se*x_ for x_ in np.linspace(-.027, .027, 5)])-ho*.036, vo, .012, .0022), BAND, trR.W)
-ka = kurve([m+ho*.05-se*.002, m+ho*.075+vo*.02-se*.015, m+ho*.10+vo*.012-se*.035, [.040, 1.515, .125], [.030, 1.545, .118]], 200); tt, aa, bb = __import__('geo').rahmen(ka); wi = np.linspace(0, 2*np.pi*26, 200); S.dazu(rohr(ka+(aa*np.cos(wi)[:, None]+bb*np.sin(wi)[:, None])*.0052, .0016, k=5), [.014, .014, .015, .2], trR.W)
+ka = kurve([m+ho*.05-se*.002, m+ho*.075+vo*.02-se*.015, m+ho*.10+vo*.012-se*.035, [.092, 1.500, .128], [.100, 1.520, .098]], 200); tt, aa, bb = __import__('geo').rahmen(ka); wi = np.linspace(0, 2*np.pi*26, 200); S.dazu(rohr(ka+(aa*np.cos(wi)[:, None]+bb*np.sin(wi)[:, None])*.0052, .0016, k=5), [.014, .014, .015, .2], trR.W)
 # Klettergurt
 gy = TAILLE-.008; w_, r_ = trR.runde([0, gy, .0], Y_, Z_, 64, .006, lambda w: -.010*np.cos(w)); S.dazu(gurt(w_, r_, .056, .010, True, .45), DUNKEL, trR.W); S.dazu(gurt(w_+r_*.0055, r_, .024, .003, True), BAND2, trR.W); m = trR.auf([-.030, gy-.010, 0], [-.1, 0, 1], .020)[0]
 for t_ in steck(m, X_, Y_, Z_, .027, .015): S.dazu(t_, KUNST, trR.W)
@@ -140,15 +144,37 @@ for s_ in (1, -1):
 # ---------- Skibrille auf der Mütze ----------
 BC = np.array([0, EY+.083, .002]); neig = np.radians(-24)
 def aufbrille(a, h_, r): """a = Winkel zur Seite, h_ = Höhe, r = Zusatzabstand""" ; y_ = h_*np.cos(neig); rr = .125+r-.10*a**2*.12; p = np.stack([np.sin(a)*rr*.93, y_+0*a, np.cos(a)*rr], -1); p = np.stack([p[..., 0], p[..., 1]*np.cos(neig)-(p[..., 2])*np.sin(neig)*-1*0+p[..., 1]*0, p[..., 2]-h_*np.sin(-neig)*.9], -1); return BC+p
+BRILLE = np.array([(0, .050), (.30, .050), (.56, .047), (.72, .038), (.80, .020), (.80, -.004), (.73, -.026), (.58, -.041), (.40, -.043), (.27, -.036), (.17, -.014), (.085, .010), (0, .014)])      # Umriss rechts: Winkel zur Seite, Höhe
+_ub = np.concatenate([BRILLE, (BRILLE[1:-1]*[-1, 1])[::-1]]); _us = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.r_[_ub, _ub[:1]]*[.125, 1], axis=0), axis=1))]; _us /= _us[-1]
 def rand_b(t, k=1.):
-    c, s_ = np.cos(t), np.sin(t); a = .80*k*eck(c, .62); h_ = .043*k*eck(s_, .72); nase = np.exp(-(a/.16)**2)*(s_ < 0); return a, h_+.020*nase*k-.006*(s_ < 0)*(np.abs(a) < .6)*0
-tb = np.linspace(0, 2*np.pi, 72, endpoint=False); a_, h_ = rand_b(tb); w0 = aufbrille(a_, h_, .016); mit = aufbrille(np.array(0.), np.array(0.), 0.); vorn_ = e(np.stack([np.sin(a_), 0*a_+.35, np.cos(a_)], 1)); S.dazu(ziehe(w0, np.array([[-.0085, -.014], [.0060, -.014], [.0085, -.002], [.0060, .0085], [-.0010, .0100], [-.0085, .0060]])[:, ::1], True, vorn_, winkel=35), [.040, .042, .045, .30], KOPF); a2, h2 = rand_b(tb, .985); S.dazu(ziehe(aufbrille(a2, h2, .003), np.array([[-.007, -.012], [.007, -.012], [.007, .010], [-.007, .010]]), True, vorn_, winkel=35), [.020, .021, .023, .05], KOPF)
-gl_r = np.linspace(0, .97, 12)[:, None]; aa_, hh2 = rand_b(tb[None], 1.); LP = aufbrille(aa_*gl_r, hh2*gl_r, .0240+.0060*(1-gl_r**2)*np.ones_like(aa_)); i_ = np.arange(12*72).reshape(12, 72); GF = np.stack([i_[:-1], i_[1:], np.roll(i_, -1, 1)[1:], np.roll(i_, -1, 1)[:-1]], -1).reshape(-1, 4); gp = LP.reshape(-1, 3); gn = normalen(gp, GF)
+    """Umriss der Skibrille: kantig, mit spitzem Nasenausschnitt; k = Größe"""
+    x = (np.asarray(t)/(2*np.pi)) % 1; f = [nd_.gaussian_filter1d(np.interp(np.linspace(0, 1, 1440, endpoint=False), _us, np.r_[_ub[:, i], _ub[0, i]]), 7, mode='wrap') for i in (0, 1)]; g_ = lambda y: np.interp(x, np.linspace(0, 1, 1441), np.r_[y, y[0]])
+    return g_(f[0])*k, (g_(f[1])-.006)*k+.006
+import scipy.ndimage as nd_
+NB = 144; tb = np.linspace(0, 2*np.pi, NB, endpoint=False); a_, h_ = rand_b(tb); vorn_ = e(np.stack([np.sin(a_), 0*a_+.35, np.cos(a_)], 1)); tb_unten = stufe(.012, -.012, h_)
+reif = lambda q_, st: np.clip(stufe(.05, .55, rauschen3(q_, .010, 51, 3)+st)*.85, 0, 1)[:, None]
+def rahmenfarbe(grund, st): return lambda teil: np.concatenate([(lambda fr: np.asarray(grund[:3])*(1+.30*rauschen3(teil[0], .012, 52, 3)[:, None])*(1-fr)+np.array([.62, .66, .70])*fr)(reif(teil[0], st(teil[0]))), np.full((len(teil[0]), 1), grund[3])], 1)
+kante = lambda q_: -.55+1.0*stufe(BC[1]-.004, BC[1]-.040, q_[:, 1]+(q_[:, 2]-BC[2]-.125)*.0)
+def ring_b(k, r_, um_, farbe, st=kante): a2, h2 = rand_b(tb, k); t_ = ziehe(aufbrille(a2, h2, r_), np.array(um_), True, vorn_, winkel=28); S.dazu(t_, rahmenfarbe(farbe, st)(t_), KOPF)
+RG = [.075, .080, .086, .42]; RD = [.022, .024, .027, .25]
+ring_b(1.030, .0215, [[-.0072, -.0120], [.0080, -.0120], [.0100, -.0070], [.0096, .0010], [.0062, .0060], [-.0010, .0074], [-.0056, .0052], [-.0072, .0010]], RG)            # äußerer Rahmen
+ring_b(.925, .0265, [[-.0022, -.0040], [.0026, -.0040], [.0026, .0016], [.0008, .0030], [-.0022, .0016]], RD)                                                                  # Dichtung am Glas
+ring_b(1.055, .0050, [[-.0055, -.0060], [.0060, -.0060], [.0068, .0000], [.0055, .0048], [-.0055, .0048]], RD)                                                             # zweiter Rahmen dahinter
+ring_b(1.010, -.0040, [[-.0070, -.0060], [.0062, -.0060], [.0062, .0050], [-.0070, .0050]], [.016, .016, .018, .02], lambda q_: -9+0*q_[:, 0])                              # Schaumstoff
+gl_r = np.linspace(0, .915, 14)[:, None]; aa_, hh2 = rand_b(tb[None], 1.); m_h = .012; LP = aufbrille(aa_*gl_r, m_h+(hh2-m_h)*gl_r, .0225+.0070*(1-gl_r**2)*np.ones_like(aa_)); i_ = np.arange(14*NB).reshape(14, NB); GF = np.stack([i_[:-1], i_[1:], np.roll(i_, -1, 1)[1:], np.roll(i_, -1, 1)[:-1]], -1).reshape(-1, 4); gp = LP.reshape(-1, 3); gn = normalen(gp, GF)
 if (gn[:, 2].mean()) < 0: GF = GF[:, ::-1]; gn = -gn
-gn[:72] = gn[72:144].mean(0)/np.linalg.norm(gn[72:144].mean(0)); GLAS = (gp, gn, dreiecke(GF))
-for s_ in (1, -1): S.dazu(kasten(aufbrille(np.array(s_*.86), np.array(0.), .012), [.008, .021, .006], .003, np.stack([[np.cos(.86), 0, -s_*np.sin(.86)], Y_, [s_*np.sin(.86), 0, np.cos(.86)]], 1)), KUNST, KOPF)
+gn[:NB] = gn[NB:2*NB].mean(0)/np.linalg.norm(gn[NB:2*NB].mean(0)); GLAS = (gp, gn, dreiecke(GF)); GLAS_RAND = np.repeat(1-gl_r[:, 0]/.915, NB)      # 0 am Rand
+def achsen_b(a0): v_ = e(np.array([np.sin(a0), .32, np.cos(a0)])); s0 = e(np.cross(Y_, v_)); return np.stack([s0, np.cross(v_, s0), v_], 1)
+def klotz(a0, h0, r0, halb, fase, farbe, dreh=0.):
+    A_ = achsen_b(a0); c_, d_ = np.cos(dreh), np.sin(dreh); A_ = np.stack([A_[:, 0]*c_+A_[:, 1]*d_, A_[:, 1]*c_-A_[:, 0]*d_, A_[:, 2]], 1); t_ = kasten(aufbrille(np.array(a0), np.array(h0), r0), halb, fase, A_); S.dazu(t_, rahmenfarbe(farbe, kante)(t_), KOPF)
+klotz(0., .0150, .0265, [.0088, .0078, .0060], .0022, RG); klotz(0., .0245, .0255, [.0055, .0050, .0045], .0016, RD); klotz(0., .0155, .0330, [.0034, .0034, .0014], .0010, [.20, .21, .22, .75])      # Klammer über der Nase mit Schraube
+for s_ in (1, -1):
+    klotz(s_*.835, .012, .0155, [.0070, .0165, .0075], .0025, RG); klotz(s_*.905, .012, .0110, [.0085, .0110, .0060], .0022, RD); klotz(s_*.835, .020, .0235, [.0026, .0026, .0012], .0009, [.20, .21, .22, .8]); klotz(s_*.835, .003, .0235, [.0026, .0026, .0012], .0009, [.20, .21, .22, .8])      # Gelenk fürs Band
+    klotz(s_*.955, .012, .0110, [.0030, .0205, .0035], .0014, RG)                                             # Steg, durch den das Band läuft
+    for k_ in range(6): klotz(s_*(.10+.105*k_), .0528-.0042*max(0, k_-3)**1.35, .0075, [.0045, .0016, .0052], .0010, [.006, .006, .007, .02], -s_*.06*max(0, k_-2))    # Lüftungsschlitze oben
+    for a0, h0, dr in ((.36, -.0445, .0), (.62, -.0395, .32)): klotz(s_*a0, h0, .0215, [.0085, .0026, .0028], .0012, RD, s_*dr)    # Kerben im unteren Rahmen
 ws = np.linspace(.86, 2*np.pi-.86, 40); bp = []
-for a in ws: dd = e(np.array([np.sin(a), np.interp(np.cos(a), [-1, .65], [.10, .62]), np.cos(a)])); bp.append(kf.c+dd*(kf.r(dd[None])[0]+.0215))
+for a in ws: dd = e(np.array([np.sin(a), np.interp(np.cos(a), [-1, .65], [.10, .62]), np.cos(a)])); bp.append(kf.c+dd*(kf.r(dd[None])[0]+.0225))
 S.dazu(gurt(np.array(bp), e(np.array(bp)-kf.c), .034, .0028), [.030, .031, .034, .06], KOPF); S.dazu(gurt(np.array(bp)+e(np.array(bp)-kf.c)*.0016, e(np.array(bp)-kf.c), .007, .0016), OR, KOPF)
 # ---------- Handschuhe ----------
 hf = np.isin(R, [5, 6]).all(1); Hh = Huelle(hf, 0); hnr, HFl = Hh.kompakt(0); hp = P[hnr]; hnn = normalen(hp, HFl); Whh = GEW[hnr]; dh = np.where(REG[hnr] == 6, .0042, .0050); hs = spanne(hp, hnn, HFl, dh, 26, .5); fk1 = falten(hs, .010, .016, .020, 77)*.0022; hs = hs+normalen(hs, HFl)*(fk1*(.4+.6*rauschen3(hs, .03, 78, 2)**2))[:, None]; hnn = normalen(hs, HFl)
@@ -181,14 +207,9 @@ kap1 = lambda u, v: kapuze(np.array([u]), np.array([v]))[0]
 for i in range(1050):
     u_ = r.uniform(.045, .955); v_ = r.uniform(-.0, .075); p0 = kap1(u_, max(v_, 0.)); d_ = kap1(min(u_+.01, 1.), .02)-kap1(max(u_-.01, 0.), .02); d_ = e(d_); aus = p0-np.array([0, 1.655, .03]); aus[2] = 0; aus = e(aus); vor = np.array([0, .10, 1.]); mi = r.uniform(-.55, 1.1); ri_ = e(aus*(.55+.5*mi)+vor*(.75-.45*mi)+d_*r.normal(0, .28)+r.normal(0, .13, 3)); l = r.uniform(.034, .070); kr_ = e(ri_+np.array([0, -.45, -.1])+aus*.4+r.normal(0, .35, 3)); w_ = kurve([p0, p0+ri_*l*.5, p0+(ri_*.7+kr_*.3)*l], 5); FB.dazu(w_, np.cross(ri_, r.normal(size=3))[None].repeat(5, 0), np.array([.8, 1.1, 1.05, .8, .4])*r.uniform(.009, .015), int(r.integers(4, 7)), np.array([.35, .6, .85, 1, 1]), r.uniform(.65, 1.25)*np.array([.55, .8, 1.05, 1.3, 1.5]), (.0, 1), np.tile(aus*.7+vor*.5, (5, 1)))
 fp, fn_, fuv, fF, fho, fton, flt_ = FB.fertig(); FELL = (fp, fn_, dreiecke(fF), fuv, fho, fton, flt_)
-HB = ha.Band(); auf_ = lambda x_, y_, z_, h_: kf.punkt(e(np.array([[x_, y_-kf.c[1]+EY, z_-kf.c[2]]])), np.array([h_]))[0]
-for s_ in (1, -1):
-    for i in range(44):
-        u_ = r.uniform(-.25, 1.) if i % 3 == 0 else r.uniform(.05, 1.1); fein_ = i % 3 != 1; j_ = lambda b_: r.normal(0, b_); lang = r.uniform(.2, 1.); h_ = .003+.006*r.uniform(); v_ = lambda x_, y_, h: kf.vorn(s_*x_, EY+y_, h)
-        P_ = [v_(.049+.012*u_, .060, .010), v_(.051+.012*u_+j_(.0015), .034+j_(.003), h_+.003), v_(.0545+.011*u_+j_(.002), .004+j_(.003), h_+.001), v_(.0580+.009*u_+j_(.002), -.028+j_(.004), h_+.003)]; P_ += [P_[-1]+[s_*(.001+j_(.004)), -.026-.012*lang, -.001+j_(.004)]]
-        if lang > .35: P_ += [P_[-1]+[s_*(-.002+j_(.005)), -.018-.022*lang, .003+j_(.005)]]
-        k_1 = 16; w_ = kurve(P_, k_1); inn = e(w_-kf.c); tt_ = np.linspace(0, 1, k_1); w_ = w_+np.stack([np.sin(tt_*r.uniform(5, 12)+r.uniform(0, 6)), 0*tt_, np.cos(tt_*r.uniform(5, 12))], 1)*.0015*tt_[:, None]; qu = np.cross(np.gradient(w_, axis=0), inn); kp_ = r.normal(0, .4); HB.dazu(w_, e(qu)*np.cos(kp_)+inn*np.sin(kp_), np.interp(tt_, [0, .2, .8, 1], [.8, 1, .8, .5])*r.uniform(.008, .013), int(r.integers(6, 8)) if fein_ else int(r.integers(3, 6)), .75+.2*(1-u_), r.uniform(.75, 1.1)*np.interp(tt_, [0, 1], [.9, 1.3]), (0, 1), inn)
-hp_, hn_, huv_, hF_, hho_, hton_, hlt_ = HB.fertig(); STR = (hp_, hn_, dreiecke(hF_), huv_, hho_, hton_, hlt_)
+(hp_, hn_, huv_, hF_, hho_, hton_, hlt_), _ = ha.offen(kf, np.array([auge[0], EY, auge[2]]), hh.baum([(Pf, dreiecke(Ff)), (gs[0], gs[2])]), 21, True)
+# Haar liegt innen an der Kapuze und verschwindet unter der Mütze
+STR = (hp_, hn_, dreiecke(hF_), huv_, hho_, hton_, hlt_)
 print('Teile', round(time.time()-t0, 1))
 # ---------- zusammenbauen ----------
 o = 0; Tt = []; 
@@ -199,6 +220,6 @@ def rein(name, q, nq, T, uv=None, W=None, **k): j, w = beste4(W); return g.netz(
 rein('kleid_berg', q, hn, T2, ex[:, 3:5], hW, hohl=hh.frei(dicht, q, hn, .10, 20, ab=.003)); rein('kleid_pack', tp, tn, tT, tuv, tW, hohl=hh.frei(dicht, tp, tn, .10, 20, ab=.003))
 for name, t_ in (('teile_berg', tz), ('teile_schuhe', sz), ('teile_pickel', pz)): rein(name, t_[0], t_[1], t_[2], None, t_[4], farbe=t_[3], hohl=hh.frei(dicht, t_[0], t_[1], .05, 14, ab=.0008)); print(name, len(t_[2]))
 rein('teile_hand', HANDS[0], HANDS[1], HANDS[2], None, HANDS[4], farbe=HANDS[3], hohl=hh.frei(dicht, HANDS[0], HANDS[1], .03, 14, ab=.0008))
-rein('glas', *GLAS, None, np.tile(KOPF, (len(GLAS[0]), 1)), hohl=np.ones(len(GLAS[0])))
+rein('glas', *GLAS, None, np.tile(KOPF, (len(GLAS[0]), 1)), hohl=GLAS_RAND)
 for name, t_ in (('fell', FELL), ('haar_berg', STR)): rein(name, t_[0], t_[1], t_[2], t_[3], np.tile(KOPF, (len(t_[0]), 1)), hohl=np.broadcast_to(t_[4], len(t_[0])).copy(), farbe=np.stack([t_[5]/2, t_[6], t_[5]/2, np.ones(len(t_[0]))], 1)); print(name, len(t_[2]))
 g.speichere(AUS+'/berg.glb'); print(os.path.getsize(AUS+'/berg.glb')//1024, 'KB', round(time.time()-t0, 1), 's')

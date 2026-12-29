@@ -132,3 +132,59 @@ def baue(kopf, auge, knoten, saat=7, mini=False):
             P = P+np.stack([welle(tt, .006), 0*tt, welle(tt, .005)], 1)*np.minimum(tt*3, 1)[:, None]; quer = np.cross(I(tan), aussen); kp = r.normal(0, .5)+r.normal(0, .5)*tt; quer = e(quer)*np.cos(kp)[:, None]+aussen*np.sin(kp)[:, None]
             B.dazu(P, quer, np.interp(tz, [0, .1, .6, 1], [.008, .016, .018, .010])*r.uniform(.8, 1.3), int(r.integers(6, 8)) if fein else int(r.integers(0, 6)), np.clip(.30+.75*rr, 0, 1), r.uniform(.8, 1.15)*np.interp(tt, [0, .4, 1], [.95, 1.2, 1.7]), (0, 1), aussen)
     return B.fertig(), (ab_lose, ohne_zopf)
+
+def offen(kopf, auge, koerper, saat=12, berg=False):
+    """Offenes, leicht gewelltes Haar: vom Mittelscheitel und vom Haaransatz über die Schläfen auf die Schultern.
+    koerper = Suchbaum von Haut (und Schal), dort geht kein Haar hindurch. berg=True: nur was unter der Mütze herausschaut"""
+    from scipy.interpolate import CubicSpline; from mathutils import Vector
+    r = np.random.default_rng(saat); B = Band(); ay = auge[1]; kc = kopf.c; richt = lambda x, y, z: e(np.array([x, y+ay-kc[1], z-kc[2]]))
+    welle = lambda t, amp: amp*(np.sin(t*r.uniform(5, 9)+r.uniform(0, 6))*.7+np.sin(t*r.uniform(11, 20)+r.uniform(0, 6))*.3)
+    def weg_vom_koerper(P, ab, k0):
+        for i in range(k0, len(P)):
+            h = koerper.find_nearest(Vector(P[i]), .09)
+            if h[0] is None: continue
+            o, n = np.array(h[0]), np.array(h[1]); d = (P[i]-o)@n
+            if d < ab and np.linalg.norm(P[i]-o) < .085: P[i] = P[i]+n*(ab-d)
+        return P
+    def am_kopf(az, y, h):
+        """Punkt am Kopf in Richtung az (0 vorn, 90 Seite, 180 hinten) auf Höhe y über den Augen"""
+        f = np.radians(az); return richt(s_[0]*np.sin(f)*.078, y, .008+np.cos(f)*.080), h
+    s_ = [1]
+    def straehne(s, wurzel, az, hoch, lang, breite, sp, ton, wild=1., k=20, ab=.008, vorn=False, unten=None):
+        """wurzel = Richtung der Haarwurzel; az = wo die Strähne an Schläfe, Ohr und Kiefer vorbeifällt (3 Winkel); hoch = Abstand vom Kopf"""
+        s_[0] = s; D = [wurzel]; H = [.0025]; a0 = am_kopf(az[0], .052, 0)[0]; D.append(e(wurzel*.55+a0*.45+[0, .05, 0])); H.append(hoch[0]*.75+.002)
+        for a_, y, h in zip(az, (.050, .016, -.026), hoch): D.append(am_kopf(a_, y, 0)[0]); H.append(h)
+        P = [kopf.punkt(d[None], np.array([h]))[0] for d, h in zip(D, H)]; u = P[-1]
+        if unten is None: unten = np.array([s*(.070+.026*r.uniform()), -.262, .078+.018*r.uniform()]) if vorn else np.array([u[0]*r.uniform(1.05, 1.35), -.285, u[2]*1.05-.030])
+        ziel = unten+[0, ay, 0]
+        for t_ in ((.32, .64, 1.) if lang > .7 else (.40, .85)): P.append(u+(ziel-u)*np.array([t_**1.3, t_*lang, t_**1.2])+r.normal(0, .0045*wild, 3)*[1, .5, 1])
+        P = np.array(P); U = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; U /= U[-1]; tt = np.linspace(0, 1, k); Q = CubicSpline(U, P)(tt); st = np.minimum(tt*1.5, 1)**1.4; Q = Q+np.stack([welle(tt, .0075*wild), 0*tt, welle(tt, .0075*wild)], 1)*st[:, None]
+        k0 = max(1, int(k*U[3])); Q = weg_vom_koerper(Q, ab, k0); Q[k0:] = np.stack([np.convolve(np.pad(Q[:, a], 1, mode='edge'), [.25, .5, .25], 'valid') for a in range(3)], 1)[k0:]
+        rn = e(np.where((tt < U[4])[:, None], Q-kc, (Q-[0, 0, -.005])*[1, 0, 1])); quer = e(np.cross(np.gradient(Q, axis=0), rn)); kp = r.normal(0, .20)+r.normal(0, .35)*tt*wild; quer = quer*np.cos(kp)[:, None]+rn*np.sin(kp)[:, None]
+        l_ = np.clip(hoch[1]/.022, 0, 1); B.dazu(Q, quer, np.interp(tt, [0, .1, .55, .85, 1], [.6, 1, 1.05, .8, .45])*breite, sp, np.interp(tt, [0, .4, 1], [.60+.40*l_, .40+.60*l_, .50+.50*l_]), ton*np.interp(tt, [0, .45, 1], [.88, 1.05, 1.45]), (0, 1), rn)
+    U3 = lambda a, b: r.uniform(a, b); scheitel = lambda s, w: richt(s*r.uniform(-.006-.010*min(w, 1.), .006), .068+.034*np.sin(min(w, 1.)*1.9)-.035*max(w-1, 0), .080-.122*w)
+    def ansatz(s, x):
+        """Wurzel an der Haargrenze der Stirn, x = Abstand zur Mitte"""
+        y = np.interp(x, [0, .02, .042, .058, .066], [.068, .066, .052, .026, .004])+r.uniform(.001, .012); return e(kopf.vorn(s*x, ay+y, 0)-kc)
+    if not berg:
+        n = 0      # Unterlage: dichtes Haar von überall
+        while n < 320:
+            d = e(r.normal(size=3)); p = kopf.punkt(d[None], np.zeros(1))[0]; a = haaransatz(p, auge)
+            if a < .002 or p[1] < ay-.03: continue
+            s = np.sign(p[0]) or 1.; ph = np.degrees(np.arctan2(abs(p[0]), p[2]-.004)); ph = np.clip(max(ph, 68)+r.normal(0, 7), 64, 178); h = U3(.002, .008); straehne(s, d, (ph, ph+4, ph+6), (h, h+.003, h+.004), U3(.74, 1.02), U3(.015, .022), int(r.integers(0, 4)), U3(.70, .92), .8, 17, .007+h*.5, ph < 92); n += 1
+        for i in range(190):      # Haargrenze: vom Rand der Stirn nach hinten zur Seite gestrichen
+            s = 1 if i % 2 else -1; x = .066*U3(0, 1)**.85; ph = np.interp(x, [0, .066], [38, 78])+r.normal(0, 7); h = U3(.004, .013); straehne(s, ansatz(s, x), (ph, ph+7, ph+8), (h, h+.004, h+.004), U3(.75, 1.05), U3(.008, .014), int(r.integers(0, 6)), U3(.82, 1.12), .9, 20, .007+h*.7, ph < 86)
+        for i in range(330):      # Deckhaar vom Scheitel, mit Fülle am Oberkopf
+            s = 1 if i % 2 else -1; w = U3(0, 1.9); lo, hi = (46, 100) if w < .5 else (78, 155) if w < 1.1 else (115, 179); ph = U3(lo, hi); h = U3(.007, .020); straehne(s, scheitel(s, w), (ph, ph+4, ph+5), (h, h+.003, h+.002), U3(.62, 1.12), U3(.009, .016), int(r.integers(0, 6)), U3(.85, 1.2), 1.1, 20, .007+h*.7, ph < 88)
+    ab_lose = B.o
+    if not berg:
+        for i in range(130):      # Vorhang: vom Scheitel in weichem Bogen über die Ecken der Stirn zur Wange
+            s = 1 if i % 2 else -1; f_ = U3(0, 1); h = U3(.004, .010)+.007*f_; straehne(s, scheitel(s, U3(-.04, .32)), (17+22*f_, 30+26*f_, 37+28*f_), (h, h+.003, h+.005), U3(.62, 1.05), U3(.009, .015), int(r.integers(0, 7)), U3(.92, 1.3), 1.2, 22, .006+h*.5, True)
+    # lose Strähnen, die das Gesicht umrahmen: am äußeren Augenwinkel vorbei über die Wange
+    for i in range(120 if berg else 80):
+        s = 1 if i % 2 else -1; art = i % 3; a = U3(24, 44) if art else U3(34, 62); h = U3(.004, .009) if berg else U3(.005, .013); w_ = scheitel(s, U3(0, .3)) if r.uniform() < .6 else ansatz(s, U3(.012, .05)); vor = np.array([s*U3(.060, .084), -.215, U3(.090, .112)]) if berg else np.array([s*U3(.058, .092), -.250, U3(.080, .100)])
+        straehne(s, w_, (a-3, a+2, a+U3(-2, 8)), (h, h+.003, h+.006), U3(.40, 1.) if art else U3(.65, 1.05), [U3(.010, .015), U3(.006, .010), U3(.007, .011)][art], [int(r.integers(2, 6)), int(r.integers(5, 8)), int(r.integers(6, 8))][art], U3(.9, 1.25)+.1*art, [1.1, 1.7, 2.3][art], 22, .004+.006*r.uniform(), True, vor)
+    for i in range(90 if berg else 90):      # seitlich und hinten: einzelne Haare, vom Wind zerzaust
+        s = 1 if i % 2 else -1; a = U3(48, 110) if berg else U3(55, 175); h = U3(.006, .011) if berg else U3(.014, .030); unten = np.array([s*U3(.080, .118), -.21, U3(.0, .085)]) if berg else None
+        straehne(s, scheitel(s, U3(.1, 1.5)), (a, a+3, a+3), (h, h+.004, h+.006), U3(.5, 1.05), U3(.008, .014), int(r.integers(4, 8)), U3(.95, 1.35), 2.2, 20, .006+h*.8, a < 88, unten)
+    return B.fertig(), ab_lose

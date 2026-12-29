@@ -8,6 +8,10 @@ Man braucht sie nur, wenn sich Maras **Form** ändern soll: Gesicht, Körper, Sc
 | `kopf.py` | Kopf, Gesicht mit Mimik, Augen, Haare → `mara.glb` |
 | `schlicht.py` | Top, Hose, Schuhe, Schmuck, sichtbare Haut → `schlicht.glb` |
 | `pack.py` (nutzt `berg.py`) | Berganzug, Kapuze, Rucksack, Gurt, Steigeisen → `berg.glb` |
+| `haare.py` | offenes Haar und die Strähnen unter der Mütze |
+| `lider.py` | Augenform, Lidrand und einzelne Wimpern |
+| `foto.py` | malt Haut, Lippen und Brauen nach den Referenzbildern → `haut.webp` |
+| `gesicht_form.npz`, `auge_ziel.npz` | gemessene Gesichts- und Augenform aus den Referenzbildern |
 | `iris.py` | Bild der Iris → `auge.webp` |
 | `gesicht.json`, `hand.json` | Regler für das Gesicht (zum Beispiel Kinn, Lippen, Nase) |
 
@@ -18,6 +22,14 @@ Man braucht sie nur, wenn sich Maras **Form** ändern soll: Gesicht, Körper, Sc
     mkdir vorlage && cd vorlage && npm pack ara3d-data@1.4.0 && tar xzf ara3d-data-1.4.0.tgz && cd ..
 
 Die Vorlage ist der freie Grundkörper von MakeHuman (CC0, siehe `figur/LIZENZ-MakeHuman.txt`).
+
+## Referenzbilder
+
+Die beiden Referenzbilder liegen **nicht** im Projekt. Ohne sie baut `kopf.py` die Form neu und lässt `haut.webp` unverändert.
+Die Gesichtsform wurde einmal daraus gemessen (`passform.py`, `passform2.py`, `bias.py`, `lidform.py`) und steckt fertig in den `.npz`-Dateien.
+
+Schnell geändert sind in `foto.py` die Brauen (`BRAUE`: Form in Millimetern) und die Lippenfarbe (`LIPPEN`), in `lider.py` die Wimpern (`WIMPERN`),
+in `pack.py` die Weite des Schlauchschals (`SCHAL_WEITE`) und die Form der Skibrille (`BRILLE`).
 
 ## Bauen
 

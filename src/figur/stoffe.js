@@ -4,7 +4,7 @@ import * as THREE from '../../lib/three.module.js';
 import { mitAtmosphaere } from '../welt/atmosphaere.js';
 
 export const FARBTON = {
-  iris: 0x5a5138, irisInnen: 0x7a5528,   // haselnussbraun mit grünem Rand
+  iris: 0x5e5535, irisInnen: 0x6e5a34,   // haselnussbraun mit grünem Rand
   haar: 0x35271d, haarHell: 0x86643f, haarGlanz: 0xa08560,
   fell: 0x6f665c, fellHell: 0xd6cec2, fellGlanz: 0xa39a8c,   // Pelzrand der Kapuze
   brille: 0x8ba3ba,                                         // Spiegelung im Glas der Skibrille
@@ -98,7 +98,7 @@ export function auge(ordner) {
     kopf: `uniform sampler2D uAuge; uniform vec3 uIris, uIrisInnen; uniform float uPupille; vec3 hornhaut; float irisDa; ${HELFER}`,
     oberflaeche: /* glsl */`
       hornhaut = normal;
-      const float R = 0.1130; // Irisrand im Bild
+      const float R = 0.0978; // Irisrand im Bild
       vec2 m0 = vBild - 0.5; float r0 = length(m0) / R;
       // Blick bricht sich in der Hornhaut: die Iris liegt etwas tiefer
       mat3 achsen = bildAchsen(normal, vBild); vec3 bl = normalize(vViewPosition);
@@ -202,12 +202,18 @@ export function stoff(ordner, { bild, staub = 0.7, flaum = 0.4, glanz = 0.1, rip
 export function glas() {
   const m = new THREE.MeshStandardMaterial({ color: 0x0b0a0a, roughness: 0.12 });
   return mitAtmosphaere(m, { art: 'figur', staub: 0.12, stueck: {
-    name: 'glas', saum: 0, uniforms: { uStudio, uSpiegel: { value: new THREE.Color(FARBTON.brille) } }, ...PUNKT,
-    kopf: `uniform vec3 uSpiegel; ${HELFER}`,
+    name: 'glas', saum: 0, uniforms: { uStudio, uSpiegel: { value: new THREE.Color(FARBTON.brille) } },
+    punktKopf: PUNKT.punktKopf + 'varying vec3 vRuhe;', punkt: PUNKT.punkt + 'vRuhe = position;',
+    kopf: `uniform vec3 uSpiegel; varying vec3 vRuhe; ${HELFER}
+      float korn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 a = fract(sin(vec4(0.0, 1.0, 57.0, 58.0) + dot(i, vec2(1.0, 57.0))) * 43758.5453); return mix(mix(a.x, a.y, f.x), mix(a.z, a.w, f.x), f.y); }`,
     ende: /* glsl */`
       vec3 bG = normalize(vViewPosition); float strG = pow(1.0 - saturate(dot(normal, bG)), 4.0);
       vec3 spG = umgebung(inverseTransformDirection(reflect(-bG, normal), viewMatrix));
-      outgoingLight += spG * mix(uSpiegel * 0.26, vec3(0.55, 0.60, 0.75), strG);`,
+      outgoingLight += spG * mix(uSpiegel * 0.26, vec3(0.55, 0.60, 0.75), strG);
+      // Reif am Rand und einzelne Flocken auf dem Glas
+      float reifG = korn2(vRuhe.xy * 260.0) * 0.6 + korn2(vRuhe.xy * 900.0) * 0.4;
+      reifG = smoothstep(0.55, 0.95, reifG + 0.55 * (1.0 - smoothstep(0.0, 0.16, vHohl)) - 0.20) * 0.55 + smoothstep(0.80, 0.86, korn2(vRuhe.xy * 420.0 + 31.0) * korn2(vRuhe.xy * 90.0)) * 0.6;
+      outgoingLight = mix(outgoingLight, vec3(0.55, 0.59, 0.64) * (0.35 + 0.65 * max(0.0, normal.y * 0.4 + 0.6)), reifG);`,
   } });
 }
 

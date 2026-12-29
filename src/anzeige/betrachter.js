@@ -25,7 +25,7 @@ export class Betrachter {
 
   baueSzene() {
     const s = this.szene = new THREE.Scene(); s.background = new THREE.Color(HINTERGRUND);
-    const haupt = this.haupt = new THREE.DirectionalLight(0xffe6cf, 2.4); haupt.position.set(1.15, 2.65, 2.6); haupt.target.position.set(0, 0.85, 0);
+    const haupt = this.haupt = new THREE.DirectionalLight(0xffe6cf, 2.4); haupt.position.set(1.15, 2.25, 2.7); haupt.target.position.set(0, 0.85, 0);
     haupt.castShadow = true; haupt.shadow.mapSize.set(2048, 2048); haupt.shadow.bias = -0.0004; haupt.shadow.normalBias = 0.004; haupt.shadow.radius = 3;
     Object.assign(haupt.shadow.camera, { left: -1, right: 1, top: 1.1, bottom: -1.1, near: 0.5, far: 7 });
     const fuell = new THREE.DirectionalLight(0xd6dce8, 0.6); fuell.position.set(-2.2, 1.9, 1.0);
