@@ -1,6 +1,8 @@
 # Funkstille
 
 Ein lineares 3D-Kletterspiel für den Browser, gemacht für das iPad Pro im Querformat.
+**Spielen:** https://claude.ai/artifact/JAwggU1AA2mdjWfXjYWDUi (nur für dich sichtbar, solange du es nicht teilst)
+
 Story: [STORY.md](STORY.md) · Plan und Stand: [PLAN.md](PLAN.md)
 
 ## Was möchtest du ändern?
