@@ -7,16 +7,35 @@ import { rauschen, schichten, kanten, weich, mische } from './rauschen.js';
 export function erstelleKulisse() {
   const k = new THREE.Group();
   // Der große Gipfel – das Ziel am Horizont
-  k.add(berg({ x: -130, z: -1180, hoehe: 640, radius: 900, saat: 3, drehung: 0.5, felder: 230, fels: 0.70, nebelMax: 0.80, name: 'gipfel' }));
-  // Schulter, in die unser Grat hineinläuft
-  k.add(berg({ x: 14, z: -345, hoehe: 125, radius: 200, saat: 11, drehung: 0.9, felder: 130, fels: 0.66, nebelMax: 0.93, name: 'schulter' }));
-  // Nachbarberge, die aus den Wolken ragen
-  k.add(berg({ x: -900, z: -1250, hoehe: 330, radius: 620, saat: 23, drehung: 0.2, felder: 100, fels: 0.70, nebelMax: 0.86, name: 'nachbar1' }));
-  k.add(berg({ x: 860, z: -1500, hoehe: 380, radius: 700, saat: 37, drehung: 1.1, felder: 100, fels: 0.70, nebelMax: 0.86, name: 'nachbar2' }));
-  k.add(berg({ x: -620, z: 350, hoehe: 240, radius: 420, saat: 51, drehung: 0.7, felder: 80, fels: 0.70, nebelMax: 0.9, name: 'nachbar3' }));
-  k.add(gletscher(), eiswand(), wolkenmeer());
+  const gipfel = new THREE.Mesh(bergForm({ saat: 3, drehung: 0.5, felder: 170 }), bergMaterial(0.011, 0.76));
+  bergAuf(gipfel, -250, -960, 600, 800); gipfel.name = 'gipfel';
+  k.add(gipfel, bergketten(), gletscher(), eiswand(), wolkenmeer());
   k.traverse((o) => { if (o.isMesh) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   return k;
+}
+
+const FUSS = WOLKEN_HOEHE - 60;
+const bergMaterial = (mass, nebelMax) => mitAtmosphaere(new THREE.MeshLambertMaterial(), { art: 'schnee', mass, fels: 0.72, nebelMax, koernung: 0.9 });
+function bergAuf(o, x, z, hoehe, radius, dreh = 0) {
+  o.position.set(x, FUSS, z); o.rotation.y = dreh; o.scale.set(radius, hoehe - FUSS, radius);
+}
+
+/** Bergketten rund um das Tal, die aus dem Dunst ragen: [x, z, Höhe, Radius] */
+const KETTEN = [
+  [330, -560, 40, 330], [640, -760, 130, 460], [170, -1500, 260, 620], [980, -1150, 230, 640], [470, -330, -12, 230],
+  [760, -330, 60, 380], [1150, -520, 150, 560], [560, 40, 5, 300], [930, 210, 90, 460], [330, 330, -20, 240],
+  [620, 520, 70, 420], [180, 820, 90, 460], [-330, 760, 170, 520], [1500, -1700, 330, 800], [560, -1900, 330, 760],
+];
+function bergketten() {
+  const g = new THREE.Group(), hilfe = new THREE.Object3D(), material = bergMaterial(0.017, 0.84);
+  for (let art = 0; art < 3; art++) {
+    const liste = KETTEN.filter((_, i) => i % 3 === art);
+    const netz = new THREE.InstancedMesh(bergForm({ saat: 11 + art * 13, drehung: art, felder: 62 }), material, liste.length);
+    liste.forEach(([x, z, h, r], i) => { bergAuf(hilfe, x, z, h, r, i * 1.9 + art); hilfe.updateMatrix(); netz.setMatrixAt(i, hilfe.matrix); });
+    netz.computeBoundingSphere(); netz.name = 'bergketten';
+    g.add(netz);
+  }
+  return g;
 }
 
 function gitter(nx, ny, f) {
@@ -36,40 +55,33 @@ function gitter(nx, ny, f) {
   return geo;
 }
 
-function berg({ x, z, hoehe, radius, saat, drehung, felder, fels, nebelMax, name }) {
+/** Ein Berg mit Radius 1 und Höhe 1, wird passend vergrößert */
+function bergForm({ saat, drehung, felder }) {
   // Pyramide mit unregelmäßigen Kanten; die Kanten werden zu Graten
-  const seiten = [];
-  const N = 5;
+  const seiten = [], N = 5, f = 3.2;
   for (let i = 0; i < N; i++) {
     const w = drehung + (i + (rauschen(saat, i * 3.7) - 0.5) * 0.7) / N * Math.PI * 2;
     seiten.push([Math.cos(w), Math.sin(w), 0.82 + 0.4 * rauschen(saat + 9, i * 5.3)]);
   }
-  const fuss = WOLKEN_HOEHE - 40, gesamt = hoehe - fuss, f = 3.2 / radius;
-  const geo = gitter(felder, felder, (u, v, o) => {
-    let px = (u * 2 - 1) * radius * 1.15, pz = (v * 2 - 1) * radius * 1.15;
-    const wx = (schichten(px * f + saat, pz * f, 3) - 0.5) * radius * 0.34;
-    const wz = (schichten(px * f + 40, pz * f + saat, 3) - 0.5) * radius * 0.34;
+  return gitter(felder, felder, (u, v, o) => {
+    const px = (u * 2 - 1) * 1.15, pz = (v * 2 - 1) * 1.15;
+    const wx = (schichten(px * f + saat, pz * f, 3) - 0.5) * 0.40, wz = (schichten(px * f + 40, pz * f + saat, 3) - 0.5) * 0.40;
     let d = 0;
     for (const [a, b, c] of seiten) d = Math.max(d, ((px + wx) * a + (pz + wz) * b) * c);
-    d = Math.min(1.4, d / radius);
-    const h = Math.max(0, 1 - d) ** 1.28;
-    const rau = (kanten(px * f * 1.6 + saat, pz * f * 1.6, 6) - 0.45) * 0.30 * weich(0, 0.35, d) * (0.35 + h);
-    o[0] = px; o[1] = fuss + gesamt * (h + rau * 0.8) - weich(0.9, 1.3, d) * 60; o[2] = pz;
+    d = Math.min(1.4, d);
+    const h = Math.max(0, 1 - d) ** 1.22;
+    const rau = (kanten(px * f * 1.6 + saat, pz * f * 1.6, 6) - 0.45) * 0.34 * weich(0, 0.35, d) * (0.35 + h);
+    o[0] = px; o[1] = h + rau * 0.8 - weich(0.9, 1.3, d) * 0.1; o[2] = pz;
   });
-  const netz = new THREE.Mesh(geo, mitAtmosphaere(new THREE.MeshLambertMaterial(), {
-    art: 'schnee', mass: 9 / radius, fels, nebelMax, koernung: 0.9 }));
-  netz.position.set(x, 0, z);
-  netz.name = name;
-  return netz;
 }
 
 function gletscher() {
-  // Eisstrom, der links vom Gipfel herunter ins Wolkenmeer fließt, mit Querspalten
+  // Eisstrom, der vom Gipfel herunter ins Tal fließt, mit Querspalten
   const linie = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-150, 130, -760), new THREE.Vector3(-175, 45, -560), new THREE.Vector3(-150, -8, -390),
-    new THREE.Vector3(-175, -34, -250), new THREE.Vector3(-260, -74, -90)]);
+    new THREE.Vector3(-60, 70, -800), new THREE.Vector3(40, 8, -620), new THREE.Vector3(120, -28, -450),
+    new THREE.Vector3(150, -50, -300), new THREE.Vector3(235, -84, -170)]);
   const p = new THREE.Vector3(), t = new THREE.Vector3();
-  const geo = gitter(70, 260, (u, v, o) => {
+  const geo = gitter(50, 200, (u, v, o) => {
     linie.getPoint(v, p); linie.getTangent(v, t);
     const l = Math.hypot(t.x, t.z), rx = -t.z / l, rz = t.x / l;
     const q = (u * 2 - 1) * mische(60, 125, v);
@@ -87,15 +99,15 @@ function gletscher() {
 }
 
 function eiswand() {
-  // Abbruchkante aus blauem Eis rechts vom Grat, oben Schneeplateau
+  // Eisbruch auf der anderen Talseite: blaue Abbruchkante, oben Schneeplateau
   const linie = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(150, 0, 90), new THREE.Vector3(92, 0, -20), new THREE.Vector3(84, 0, -130),
-    new THREE.Vector3(118, 0, -240), new THREE.Vector3(105, 0, -360)]);
+    new THREE.Vector3(330, 0, 170), new THREE.Vector3(262, 0, 40), new THREE.Vector3(246, 0, -90),
+    new THREE.Vector3(292, 0, -210), new THREE.Vector3(380, 0, -300)]);
   const L = linie.getLength(), p = new THREE.Vector3(), t = new THREE.Vector3();
-  const geo = gitter(300, 46, (u, v, o) => {
+  const geo = gitter(220, 34, (u, v, o) => {
     linie.getPointAt(u, p); linie.getTangentAt(u, t);
     const l = Math.hypot(t.x, t.z), rx = -t.z / l, rz = t.x / l, m = u * L; // zeigt vom Grat weg (rechts)
-    const oben = 4 + 30 * schichten(m * 0.017 + 2, 1.5, 3) + 7 * rauschen(m * 0.12, 8.5) + u * 16;
+    const oben = -40 + 34 * schichten(m * 0.017 + 2, 1.5, 3) + 7 * rauschen(m * 0.12, 8.5);
     let zurueck, y;
     if (v < 0.76) {
       const a = v / 0.76;

@@ -20,14 +20,15 @@ nie mitten im Spiel. Welche Version läuft, steht oben im Einstellungsmenü.
 |---|---|
 | Sturm, Licht, Kameraabstand, Lauftempo | `einstellungen.js` (oder im Spiel über den Knopf oben rechts) |
 | Alle Texte im Spiel | `texte.js` |
-| Verlauf und Breite des Weges, Speicherpunkte, Kamerafahrten | `level/level1.js` |
+| Verlauf des Weges, Wände und Abgründe daneben, große Felsen, Zelt, Speicherpunkte, Kamerafahrten | `level/level1.js` |
 | Maras Aussehen und Animation | `src/figur/mara-modell.js` |
 | Wie sich Mara bewegt und abstürzt | `src/figur/steuerung.js` |
 | Kamera | `src/kamera.js` |
 | Himmel, Sonne, Nebel, Farbstimmung | `src/welt/atmosphaere.js` |
 | Wind und Schneeflocken | `src/welt/wetter.js` |
-| Gipfel, Gletscher, Eiswände, Wolkenmeer | `src/welt/kulisse.js` |
-| Schneegrat und Felsen | `src/welt/gelaende.js` |
+| Gipfel, Bergketten, Gletscher, Wolkenmeer | `src/welt/kulisse.js` |
+| Form des Berghangs (Schneewehen, Felsstufen, kleine Brocken) | `src/boden.js` |
+| Aussehen von Hang, Felsen und Zelt | `src/welt/gelaende.js` |
 
 Jeder Teil steht für sich. Man kann zum Beispiel Mara gegen ein richtiges 3D-Modell tauschen,
 ohne Steuerung, Kamera oder Weg anzufassen.

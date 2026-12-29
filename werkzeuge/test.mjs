@@ -81,26 +81,45 @@ async function teilSturz() {
   const seite = await neueSeite(); await anhalten(seite);
   const sturz = await seite.evaluate(() => {
     const { steuerung: s, kamera: k, eingabe: e, schritt, weg } = spiel, aus = [];
-    for (const seite of [-1, 1]) for (const start of [2, 40, 70]) {
+    // [Meter nach dem Start, Richtung]: rechts ins Tal, am Übergang auf beiden Seiten
+    for (const [start, seite] of [[30, 1], [47, 1], [78, -1], [78, 1], [112, 1]]) {
       s.vonVorn(); s.setzeAuf(weg.start + start); k.springe(s); schritt(1 / 60);
       s.speicherpunkt = weg.speicherpunkte.filter((p) => p <= s.s).pop();
       const soll = s.speicherpunkt;
       e.stick.x = seite; let t = 0;
-      while (s.modus !== 'faellt' && t < 6) { schritt(1 / 60); t += 1 / 60; }
+      while (s.modus !== 'faellt' && t < 12) { schritt(1 / 60); t += 1 / 60; }
       const bisSturz = t; e.stick.x = 0; let u = 0;
       while (s.modus === 'faellt' && u < 6) { schritt(1 / 60); u += 1 / 60; }
-      aus.push({ gestuerzt: bisSturz < 6, neustart: u, richtig: Math.abs(s.s - soll) < 0.01, zahl: [s.ort.x, s.ort.y, s.ort.z].every(Number.isFinite) });
+      aus.push({ ort: `${start}/${seite}`, gestuerzt: bisSturz < 12, neustart: u, richtig: Math.abs(s.s - soll) < 0.01, zahl: [s.ort.x, s.ort.y, s.ort.z].every(Number.isFinite) });
     }
     return aus;
   });
-  pruefe('Über die Kante laufen führt zum Absturz (links und rechts)', sturz.every((x) => x.gestuerzt));
+  pruefe('Über die Kante laufen führt zum Absturz', sturz.every((x) => x.gestuerzt), sturz.filter((x) => !x.gestuerzt).map((x) => x.ort).join(' '));
   pruefe('Neustart kommt schnell', sturz.every((x) => x.neustart < 1.5), `${Math.max(...sturz.map((x) => x.neustart)).toFixed(2)} s`);
   pruefe('Neustart am letzten Speicherpunkt', sturz.every((x) => x.richtig && x.zahl));
 
 
+  // Felswände und Felsen halten auf, ohne dass Mara hängen bleibt oder hineinläuft
+  const wand = await seite.evaluate(() => {
+    const { steuerung: s, kamera: k, eingabe: e, schritt, weg, boden } = spiel, aus = [];
+    for (const [start, seite] of [[1, -1], [1, 1], [8, 1], [30, -1], [45, -1], [100, -1], [112, -1]]) {
+      s.vonVorn(); s.setzeAuf(weg.start + start); k.springe(s); schritt(1 / 60);
+      let gestuerzt = false, drin = 0; e.stick.x = seite; e.stick.y = 0.35;
+      for (let i = 0; i < 480; i++) {
+        schritt(1 / 60); gestuerzt ||= s.modus === 'faellt';
+        for (const h of boden.hindernisse) drin = Math.max(drin, h.r - Math.hypot(s.ort.x - h.x, s.ort.z - h.z));
+      }
+      const hoch = s.ort.y - weg.bei(s.s, {}).y;
+      e.stick.x = 0; e.stick.y = 0;
+      if (gestuerzt || drin > 0 || hoch > 6) aus.push(`${start}/${seite}: ${gestuerzt ? 'Sturz' : ''} drin ${drin.toFixed(2)} hoch ${hoch.toFixed(1)}`);
+    }
+    return aus;
+  });
+  pruefe('Felswände halten auf', wand.length === 0, wand.join(' | '));
+
   const blende = await seite.evaluate(() => {
     const { steuerung: s, kamera: k, eingabe: e, schritt, menue } = spiel, weiss = () => document.getElementById('blende').classList.contains('zu');
-    s.vonVorn(); k.springe(s); e.stick.x = 1; while (s.modus !== 'faellt') schritt(1 / 60);
+    s.vonVorn(); s.setzeAuf(spiel.weg.start + 78); k.springe(s); e.stick.x = 1; for (let i = 0; i < 900 && s.modus !== 'faellt'; i++) schritt(1 / 60);
     e.stick.x = 0; for (let i = 0; i < 20; i++) schritt(1 / 60);
     menue.oeffne(); for (let i = 0; i < 200; i++) schritt(1 / 60);
     const imMenue = weiss(); menue.schliesse(); for (let i = 0; i < 90; i++) schritt(1 / 60);

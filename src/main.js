@@ -4,7 +4,8 @@ import { TEXTE } from '../texte.js';
 import { LEVEL1 } from '../level/level1.js';
 import { werte, beiAenderung } from './speicher.js';
 import { Weg } from './weg.js';
-import { Atmosphaere } from './welt/atmosphaere.js';
+import { Boden } from './boden.js';
+import { Atmosphaere, U, sonnenRichtung } from './welt/atmosphaere.js';
 import { Wetter } from './welt/wetter.js';
 import { Spuren } from './welt/spuren.js';
 import { erstelleGelaende } from './welt/gelaende.js';
@@ -28,14 +29,15 @@ bild.shadowMap.type = THREE.PCFShadowMap;
 
 const szene = new THREE.Scene();
 const weg = new Weg(LEVEL1);
+const boden = new Boden(weg, LEVEL1, sonnenRichtung);
 const luft = new Atmosphaere(szene);
 const wetter = new Wetter(szene);
-szene.add(erstelleKulisse(), erstelleGelaende(weg));
+szene.add(erstelleKulisse(), erstelleGelaende(boden, weg, LEVEL1));
 const spuren = new Spuren(szene);
 const mara = erstelleMara();
 szene.add(mara.objekt, mara.schal);
-const steuerung = new Steuerung(weg);
-const kamera = new SpielKamera(weg);
+const steuerung = new Steuerung(weg, boden);
+const kamera = new SpielKamera(weg, boden);
 const eingabe = new Eingabe($('flaeche'), $('joystick'));
 
 // ---------- Spielzustand: 'titel' -> 'spiel' -> 'ende' ----------
@@ -48,7 +50,7 @@ const zeigeLage = (neu) => {
 };
 const losgehen = () => { if (lage === 'titel') zeigeLage('spiel'); };
 const vonVorn = () => {
-  steuerung.vonVorn(); spuren.leeren(); nachNeustart();
+  steuerung.vonVorn(); alteSpuren(); nachNeustart();
   zeigeLage('spiel');
 };
 const nachNeustart = () => {
@@ -67,11 +69,20 @@ $('start').addEventListener('click', losgehen);
 $('nochmal').addEventListener('click', vonVorn);
 
 steuerung.beiNeustart = nachNeustart;
-mara.beiSchritt = (x, z, blick) => spuren.setze(x, z, blick, boden);
+mara.beiSchritt = (x, z, blick) => spuren.setze(x, z, blick, hoeheBei);
 
 // ---------- Hilfen ----------
-const hier = {};
-function boden(x, z) { weg.finde(x, z, steuerung.s, hier); return weg.hoehe(hier.s, hier.q, hier); }
+const hoeheBei = (x, z) => boden.hoehe(x, z);
+/** Spuren, die zeigen, woher Mara gekommen ist */
+function alteSpuren() {
+  spuren.leeren();
+  const p = {};
+  for (let i = 26; i > 0; i--) {
+    weg.bei(weg.start - 0.3 - i * 0.62, p);
+    const q = (i % 2 ? 0.1 : -0.1) + Math.sin(i * 0.5) * 0.25;
+    spuren.setze(p.x + p.rx * q, p.z + p.rz * q, Math.atan2(p.tx, p.tz), hoeheBei);
+  }
+}
 function figurSetzen() {
   mara.objekt.position.set(steuerung.ort.x, steuerung.ort.y, steuerung.ort.z);
   mara.objekt.rotation.y = steuerung.blick;
@@ -87,7 +98,7 @@ new ResizeObserver(groesse).observe($('bild'));
 beiAenderung((k) => { if (!k || k === 'aufloesung' || k === 'autoAufloesung') groesse(); });
 
 // ---------- Schleife ----------
-const zustand = { modus: 'geht', tempo: 0, blick: 0, wind: wetter.wind, boden };
+const zustand = { modus: 'geht', tempo: 0, blick: 0, wind: wetter.wind, boden: hoeheBei };
 const STILL = { x: 0, y: 0, blickX: 0, blickY: 0 };
 const BLENDE_NACH = 0.62;    // Sekunden nach dem Abrutschen wird das Bild weiß
 const ENDTAFEL_NACH = 1.5;   // Sekunden nach dem Ziel erscheint die Tafel
@@ -96,7 +107,7 @@ let zuletzt = 0, infoZeit = 0, zielZeit = 0;
 function schritt(dt) {
   eingabe.aktualisiere(dt);
   const spielt = lage === 'spiel' && !menue.offen;
-  wetter.aktualisiere(dt, werte);
+  wetter.aktualisiere(dt, werte, kamera.kamera.position, boden);
   if (!menue.offen) {
     steuerung.aktualisiere(dt, spielt ? eingabe : STILL, kamera.richtung ?? steuerung.blick, werte);
     figurSetzen();
@@ -108,6 +119,7 @@ function schritt(dt) {
   mara.aktualisiere(dt, zustand);
   kamera.aktualisiere(dt, steuerung, spielt ? eingabe : STILL, werte, wetter.wind, lage === 'titel');
   luft.aktualisiere(dt, werte, wetter.wind, kamera.anker, kamera.kamera);
+  U.uFigurSonne.value += (boden.sonneBei(steuerung.ort.x, steuerung.ort.z) - U.uFigurSonne.value) * Math.min(1, dt * 5);
   bild.toneMappingExposure = werte.helligkeit;
 }
 
@@ -130,6 +142,7 @@ function schleife(jetzt) {
 document.addEventListener('visibilitychange', () => { zuletzt = 0; leistung.pause(); eingabe.loslassen(); });
 
 groesse();
+alteSpuren();
 nachNeustart();
 bild.compile(szene, kamera.kamera);
 zeigeLage('titel');
@@ -143,4 +156,4 @@ starteApp({
 });
 
 // Für automatische Tests
-window.spiel = { steuerung, kamera, wetter, weg, werte, eingabe, menue, bild, leistung, szene, schritt, get lage() { return lage; } };
+window.spiel = { steuerung, kamera, wetter, weg, boden, werte, eingabe, menue, bild, leistung, szene, schritt, get lage() { return lage; } };

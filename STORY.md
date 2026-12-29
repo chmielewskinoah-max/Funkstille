@@ -19,6 +19,7 @@
 
 - **Titel:** „Funkstille“ – so heißt das Projekt schon. Er passt, weil der Funk zu Erik später abreißen könnte.
 - **Der rote Schal:** Mara trägt den alten Schal ihrer Großmutter. Er zeigt im Spiel nebenbei, woher der Wind kommt.
+- **Das Zelt am Start:** Mara hat die Nacht in einer Felsrinne verbracht. Ihre Spuren kommen von unten herauf. So hat der Weg einen Anfang.
 - **Maras Aussehen:** ockerfarbene Daunenjacke, dunkle Hose, großer Rucksack mit Seil und zwei Eispickeln.
 
 ### Entwurf: erster Funkspruch (kommt in Schritt 2)

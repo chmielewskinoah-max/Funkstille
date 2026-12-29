@@ -66,6 +66,42 @@ function eispickel(M) {
   return g;
 }
 
+/** Fasst alle Teile zwischen zwei Gelenken zu einem Netz zusammen. "einzeln" = Materialien, die eigene Netze bleiben. */
+function verschmelze(objekt, gelenke, einzeln) {
+  objekt.updateMatrixWorld(true);
+  const stapel = new Map(), netze = [];
+  objekt.traverse((o) => { if (o.isMesh) netze.push(o); });
+  for (const m of netze) {
+    let g = m.parent; while (!gelenke.has(g)) g = g.parent;
+    const material = einzeln.has(m.material) ? m.material : null;
+    const s = stapel.get(g) ?? stapel.set(g, new Map()).get(g);
+    (s.get(material) ?? s.set(material, []).get(material)).push(m);
+  }
+  const gemeinsam = mitAtmosphaere(new THREE.MeshLambertMaterial({ vertexColors: true }), { art: 'figur', staub: 0.75 });
+  const v = new THREE.Vector3(), zu = new THREE.Matrix4(), nm = new THREE.Matrix3();
+  for (const [g, s] of stapel) for (const [material, teile] of s) {
+    const ort = [], norm = [], farbe = [], index = [];
+    for (const m of teile) {
+      const { position: p, normal: n } = m.geometry.attributes, start = ort.length / 3, f = m.material.color;
+      zu.copy(g.matrixWorld).invert().multiply(m.matrixWorld); nm.getNormalMatrix(zu);
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(zu); ort.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); norm.push(v.x, v.y, v.z);
+        farbe.push(f.r, f.g, f.b);
+      }
+      const ix = m.geometry.index;
+      for (let i = 0; i < (ix ? ix.count : p.count); i++) index.push(start + (ix ? ix.getX(i) : i));
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+    if (!material) geo.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 3));
+    geo.setIndex(index);
+    teil(geo, material ?? gemeinsam, g);
+  }
+  for (const m of netze) { m.geometry.dispose(); m.removeFromParent(); }
+}
+
 export function erstelleMara() {
   const M = {};
   for (const k in FARBEN) M[k] = mat(FARBEN[k]);
@@ -167,6 +203,10 @@ export function erstelleMara() {
     teil(new THREE.BoxGeometry(0.088, 0.014, 0.21), M.riemen, fuss, 0, -0.087, 0.042); // Steigeisen
     return { s, huefte, knie, fuss, versatz: s > 0 ? 0 : 0.5, imSchnee: true };
   });
+
+  // Alles, was sich nicht gegeneinander bewegt, wird ein Stück: spart dem iPad viel Arbeit
+  verschmelze(objekt, new Set([becken, rumpf, hals, pickelAmRucksack, ...arme.flatMap((a) => [a.schulter, a.ellbogen, a.hand]), ...beine.flatMap((b) => [b.huefte, b.knie, b.fuss])]),
+    new Set([M.metall, M.brille, M.kapuze]));
 
   const schal = new Schal(M.schal);
   const anker = gruppe(hals, 0.045, 0.01, -0.085);

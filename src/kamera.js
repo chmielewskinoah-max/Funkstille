@@ -6,8 +6,8 @@ const winkel = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const RUECKKEHR_NACH = 1.6; // Sekunden, bis die Kamera wieder nach vorn schwenkt
 
 export class SpielKamera {
-  constructor(weg) {
-    this.weg = weg;
+  constructor(weg, boden) {
+    this.weg = weg; this.boden = boden; this.frei = 1;
     this.kamera = new THREE.PerspectiveCamera(52, 4 / 3, 0.15, 4200);
     this.anker = new THREE.Vector3();
     this.ziel = new THREE.Vector3();
@@ -21,14 +21,30 @@ export class SpielKamera {
   springe(figur) {
     this.anker.set(figur.ort.x, figur.ort.y, figur.ort.z);
     this.dreh = this.neig = 0;
-    this.blick = this.wegBlick(figur.s);
+    this.blick = this.wegBlick(figur);
+    this.frei = 1;
     this.abstand = null;
   }
 
-  /** Richtung des Weges ein Stück voraus */
-  wegBlick(s) {
-    this.weg.bei(s, this.p); this.weg.bei(s + 9, this.v);
-    return Math.atan2(this.v.x - this.p.x, this.v.z - this.p.z);
+  /** Von Mara aus zu einem Punkt ein Stück voraus – so zeigt die Kamera nebenbei, wo es weitergeht */
+  wegBlick(figur) {
+    this.weg.bei(figur.s + 10, this.v);
+    return Math.atan2(this.v.x - figur.ort.x, this.v.z - figur.ort.z);
+  }
+
+  /** Wie weit ist die Sicht von Mara zur Kamera frei? 1 = ganz, 0.3 = Fels dahinter */
+  freieSicht(a, k) {
+    const ay = a.y + 1.4;
+    for (let i = 3; i <= 14; i++) {
+      const t = i / 14, x = a.x + (k.x - a.x) * t, y = ay + (k.y - ay) * t, z = a.z + (k.z - a.z) * t;
+      if (y < this.boden.hoehe(x, z) + 0.25) return Math.max(0.3, (i - 1.2) / 14);
+      for (const h of this.boden.hindernisse) {
+        if (!h.f || h.r < 0.8) continue;
+        const oben = h.f.y + h.f.groesse * h.f.hoch * 0.85;
+        if (y < oben + 0.2 && (x - h.x) ** 2 + (z - h.z) ** 2 < (h.r * 0.95 + 0.25) ** 2) return Math.max(0.3, (i - 1.2) / 14);
+      }
+    }
+    return 1;
   }
 
   aktualisiere(dt, figur, eingabe, werte, wind, imTitel) {
@@ -47,13 +63,13 @@ export class SpielKamera {
       this.neig -= this.neig * glatt(1.6, dt);
     }
 
-    this.blick += winkel(this.wegBlick(figur.s) - this.blick) * glatt(2.2, dt);
+    this.blick += winkel(this.wegBlick(figur) - this.blick) * glatt(2.2, dt);
     const p = this.weg.bei(figur.s, this.p);
     const w = [werte.kameraAbstand * p.kAbstand, werte.kameraHoehe * p.kHoehe, 0.3 + p.kSeite];
     if (!this.abstand) this.abstand = w;
     else for (let i = 0; i < 3; i++) this.abstand[i] += (w[i] - this.abstand[i]) * glatt(3, dt);
     let [abstand, hoehe, seite] = this.abstand;
-    abstand += T * 1.1; hoehe += T * 0.1; seite -= T * 2.1; // Titelbild: Mara steht rechts
+    seite -= T * 1.5; // Titelbild: Mara steht rechts
 
     // Beim Absturz bleibt die Kamera oben stehen und schaut Mara nach
     if (!faellt) {
@@ -67,9 +83,11 @@ export class SpielKamera {
     const flach = abstand * Math.cos(n), a = this.anker;
     k.position.set(a.x - fx * flach - fz * seite, a.y + hoehe + abstand * Math.sin(n), a.z - fz * flach + fx * seite);
 
-    // Nicht in den Schnee eintauchen
-    this.weg.finde(k.position.x, k.position.z, figur.s, this.v);
-    const boden = this.weg.hoehe(this.v.s, this.v.q, this.v) + 0.45;
+    // Vor Felsen und Wänden näher heran, danach langsam wieder zurück
+    const frei = this.freieSicht(a, k.position);
+    this.frei += (frei - this.frei) * glatt(frei < this.frei ? 14 : 1.8, dt);
+    k.position.set(a.x + (k.position.x - a.x) * this.frei, a.y + 1.4 + (k.position.y - a.y - 1.4) * this.frei, a.z + (k.position.z - a.z) * this.frei);
+    const boden = this.boden.hoehe(k.position.x, k.position.z) + 0.45; // nicht in den Schnee eintauchen
     if (k.position.y < boden) k.position.y = boden;
 
     // Blickpunkt: etwas vor und über Mara

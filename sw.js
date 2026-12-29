@@ -1,14 +1,14 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = '710feb1';
+const VERSION = '96e038b';
 const DATEIEN = {
   'einstellungen.js': 'ebc2890a6697',
   'icons/icon-180.png': '5fa63dfd2fe4',
   'icons/icon-192.png': '93fcd53b554b',
   'icons/icon-512.png': '47732114235a',
   'index.html': 'ef24736a7e2c',
-  'level/level1.js': '376725b53156',
+  'level/level1.js': 'b517bc0899d9',
   'lib/schrift/barlow-condensed-latin-500-normal.woff2': 'e8cdddcef568',
   'lib/schrift/barlow-condensed-latin-600-normal.woff2': '1db1bfc7c7e6',
   'lib/schrift/barlow-latin-400-normal.woff2': 'ecda3dececea',
@@ -19,21 +19,22 @@ const DATEIEN = {
   'src/anzeige/leistung.js': '4fd4f8228913',
   'src/anzeige/menue.js': 'c04dc28e913f',
   'src/app.js': '210728fcdada',
+  'src/boden.js': '4cb0478c881f',
   'src/eingabe.js': '1c8323e931c5',
-  'src/figur/mara-modell.js': 'e7d9f7602381',
-  'src/figur/steuerung.js': '6837ef80a706',
-  'src/kamera.js': 'b32ede3c8b94',
-  'src/main.js': 'fa40ad5ff132',
+  'src/figur/mara-modell.js': '505cf4beb6e9',
+  'src/figur/steuerung.js': '8dc8757906cc',
+  'src/kamera.js': '7e5d3abe92b5',
+  'src/main.js': '2ef7be86098e',
   'src/speicher.js': 'bf75f78b31b9',
-  'src/weg.js': 'c2d3cc497f5e',
-  'src/welt/atmosphaere.js': '815422cfdfb5',
-  'src/welt/gelaende.js': 'e7f9e39eeb3f',
-  'src/welt/kulisse.js': 'fab2f854615a',
+  'src/weg.js': '9c2c3197f1cd',
+  'src/welt/atmosphaere.js': 'ef2ddca0bf85',
+  'src/welt/gelaende.js': 'bf63ae81d4bd',
+  'src/welt/kulisse.js': '4c5b686bed9b',
   'src/welt/rauschen.js': 'a8787baccdad',
   'src/welt/spuren.js': '7ca620fc3acf',
-  'src/welt/wetter.js': '6407693ab287',
+  'src/welt/wetter.js': 'e972fa688cdb',
   'texte.js': 'cb2a960d6a8b',
-  'src/version.js': 'f984d3a7d6c5',
+  'src/version.js': 'b47ba6dcf18b',
 };
 /* LISTE-ENDE */
 

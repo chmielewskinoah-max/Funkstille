@@ -1,44 +1,36 @@
-// Rechnet aus den Punkten in level/level1.js den begehbaren Grat aus.
-// Hier gibt es KEINE Grafik. Figur, Kamera und Gelände fragen alle hier nach:
-//   "Wie hoch ist der Boden an dieser Stelle?" und "Wo ist die Kante?"
-//
-// Zwei Maße beschreiben jede Stelle:
-//   s = Meter entlang des Weges,  q = Meter nach links (-) oder rechts (+) von der Mitte
+// Die unsichtbare Linie, der das Level folgt (Punkte aus level/level1.js). Keine Grafik.
+//   s = Meter entlang der Linie,  q = Meter links (-) oder rechts (+) daneben
 import { CatmullRomCurve3, Vector3 } from '../lib/three.module.js';
-import { rauschen, schichten } from './welt/rauschen.js';
 
 const TEILUNG = 0.25; // alle 25 cm ein Messpunkt
-const FELDER = ['x', 'y', 'z', 'tx', 'tz', 'breite', 'kAbstand', 'kHoehe', 'kSeite'];
+const FELDER = ['x', 'y', 'z', 'tx', 'tz', 'platzL', 'platzR', 'links', 'rechts', 'kAbstand', 'kHoehe', 'kSeite'];
 
 export class Weg {
   constructor(level) {
     const pkt = level.punkte;
     const kurve = new CatmullRomCurve3(pkt.map((p) => new Vector3(p.x, p.y, p.z)), false, 'centripetal');
-    const kam = pkt.map((p) => ({ abstand: 1, hoehe: 1, seite: 0, ...p.kamera }));
+    const w = pkt.map((p) => {
+      const k = { abstand: 1, hoehe: 1, seite: 0, ...p.kamera };
+      return { platzL: p.platz[0], platzR: p.platz[1], links: p.links, rechts: p.rechts, kAbstand: k.abstand, kHoehe: k.hoehe, kSeite: k.seite };
+    });
 
     // 1. Linie fein abtasten
     const JE = 60, roh = [], v = new Vector3();
     let laenge = 0;
     for (let i = 0; i <= (pkt.length - 1) * JE; i++) {
-      const g = Math.min(Math.floor(i / JE), pkt.length - 2), f = i / JE - g;
-      const w = f * f * (3 - 2 * f), m = (a, b) => a + (b - a) * w;
+      const g = Math.min(Math.floor(i / JE), pkt.length - 2), f = i / JE - g, t = f * f * (3 - 2 * f);
       kurve.getPoint(i / ((pkt.length - 1) * JE), v);
       if (i) { const l = roh[i - 1]; laenge += Math.hypot(v.x - l.x, v.z - l.z); }
-      roh.push({
-        s: laenge, x: v.x, y: v.y, z: v.z,
-        breite: m(pkt[g].breite, pkt[g + 1].breite),
-        kAbstand: m(kam[g].abstand, kam[g + 1].abstand),
-        kHoehe: m(kam[g].hoehe, kam[g + 1].hoehe),
-        kSeite: m(kam[g].seite, kam[g + 1].seite),
-      });
+      const r = { s: laenge, x: v.x, y: v.y, z: v.z };
+      for (const k in w[g]) r[k] = w[g][k] + (w[g + 1][k] - w[g][k]) * t;
+      roh.push(r);
     }
 
     // 2. In gleichmäßige Abstände umrechnen
     this.laenge = laenge;
-    const n = Math.floor(laenge / TEILUNG) + 1;
+    const n = this.n = Math.floor(laenge / TEILUNG) + 1;
     this.d = {};
     for (const f of FELDER) this.d[f] = new Float32Array(n);
-    this.n = n;
     for (let i = 0, j = 0; i < n; i++) {
       const s = i * TEILUNG;
       while (j < roh.length - 2 && roh[j + 1].s < s) j++;
@@ -62,7 +54,7 @@ export class Weg {
     if (!this.speicherpunkte.length) this.speicherpunkte.push(this.start);
   }
 
-  /** Alle Angaben zu einer Stelle des Weges (rechts = rx, rz) */
+  /** Alle Angaben zu einer Stelle der Linie (rechts = rx, rz) */
   bei(s, aus = {}) {
     const f = Math.min(this.n - 1.001, Math.max(0, s / TEILUNG)), i = Math.floor(f), t = f - i;
     for (const k of FELDER) { const a = this.d[k]; aus[k] = a[i] + (a[i + 1] - a[i]) * t; }
@@ -72,27 +64,18 @@ export class Weg {
 
   /** Findet s und q zu einem Ort in der Welt. sAlt = wo man eben noch war. */
   finde(x, z, sAlt, aus = {}) {
-    let s = sAlt;
-    for (let i = 0; i < 4; i++) {
-      this.bei(s, aus);
-      s += (x - aus.x) * aus.tx + (z - aus.z) * aus.tz;
-      s = Math.min(this.laenge, Math.max(0, s));
+    const { x: X, z: Z } = this.d;
+    const von = Math.max(0, Math.floor((sAlt - 12) / TEILUNG)), bis = Math.min(this.n - 1, Math.ceil((sAlt + 12) / TEILUNG));
+    let best = von, naehe = Infinity;
+    for (let i = von; i <= bis; i += 2) {
+      const d = (X[i] - x) ** 2 + (Z[i] - z) ** 2;
+      if (d < naehe) { naehe = d; best = i; }
     }
+    this.bei(best * TEILUNG, aus);
+    const s = Math.min(this.laenge, Math.max(0, best * TEILUNG + (x - aus.x) * aus.tx + (z - aus.z) * aus.tz));
     this.bei(s, aus);
     aus.s = s;
     aus.q = (x - aus.x) * aus.rx + (z - aus.z) * aus.rz;
     return aus;
-  }
-
-  /** Höhe des Bodens */
-  hoehe(s, q, p = this.bei(s, this._p ??= {})) {
-    const halb = p.breite / 2, a = Math.abs(q), d = a - halb;
-    const wellen = (schichten(s * 0.7, q * 0.9 + 40, 3) - 0.5) * 0.16;
-    if (d <= 0) return p.y - 0.09 * (a / halb) ** 2 + wellen;
-    // Neben dem Grat: links steile Schneeflanke, rechts noch steiler
-    const rippen = rauschen(s * 0.09, q < 0 ? 3.5 : 91.5) + rauschen(s * 0.31, q < 0 ? 7.5 : 61.5) * 0.5;
-    const steil = (q < 0 ? 1.35 : 2.1) * (0.7 + 0.45 * rippen);
-    const buckel = (schichten(s * 0.13, q * 0.13 + 9, 4) - 0.5) * Math.min(d, 14) * 0.7;
-    return p.y - 0.09 - steil * d * d / (d + 0.2) + wellen + buckel;
   }
 }
