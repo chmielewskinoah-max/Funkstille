@@ -34,9 +34,7 @@ const HELFER = /* glsl */`
   #define SCHNEELICHT 1.5 // draußen wirft der Schnee rundum Licht auf die Figur
   uniform float uStudio; varying float vHohl; varying vec2 vBild;
   vec3 umgebung(vec3 r) {
-    vec3 draussen = luftFarbe(r);
-    draussen = mix(draussen, vec3(0.62, 0.70, 0.76), smoothstep(-0.02, -0.35, r.y) * 0.8); // Schnee am Boden
-    if (uStudio < 0.5) return draussen;
+    if (uStudio < 0.5) return mix(luftFarbe(r), vec3(0.62, 0.70, 0.76), smoothstep(-0.02, -0.35, r.y) * 0.8); // Himmel, darunter Schnee am Boden
     float s1 = smoothstep(0.80, 0.93, dot(r, normalize(vec3(0.62, 0.62, 0.62)))), s2 = smoothstep(0.86, 0.97, dot(r, normalize(vec3(-0.85, 0.25, 0.45))));
     return mix(vec3(0.05, 0.055, 0.065), vec3(0.30, 0.33, 0.37), smoothstep(-0.6, 0.9, r.y)) + vec3(1.0, 0.95, 0.88) * s1 * 2.4 + vec3(0.75, 0.88, 1.0) * s2 * 0.9;
   }
@@ -94,7 +92,7 @@ export function haut(ordner, bild = 'haut') {
 export function auge(ordner) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.35 });
   return mitAtmosphaere(m, { art: 'figur', staub: 0, stueck: {
-    name: 'auge', saum: 0, uniforms: { uStudio, uAuge: { value: bildDatei(ordner + 'auge.webp') }, uIris: { value: new THREE.Color(FARBTON.iris) }, uIrisInnen: { value: new THREE.Color(FARBTON.irisInnen) }, uPupille: { value: 0.40 } }, ...PUNKT,
+    name: 'auge', saum: 0, uniforms: { uStudio, uAuge: { value: bildDatei(ordner + 'auge.webp') }, uIris: { value: new THREE.Color(FARBTON.iris) }, uIrisInnen: { value: new THREE.Color(FARBTON.irisInnen) }, uPupille: { value: 0.45 } }, ...PUNKT,
     kopf: `uniform sampler2D uAuge; uniform vec3 uIris, uIrisInnen; uniform float uPupille; vec3 hornhaut; float irisDa; ${HELFER}`,
     oberflaeche: /* glsl */`
       hornhaut = normal;
@@ -107,7 +105,7 @@ export function auge(ordner) {
       vec4 b = texture2D(uAuge, m1 / R * 0.25 + 0.5 - 0.0); // Fasern der Iris (Mitte des Bildes = Pupille)
       irisDa = smoothstep(1.04, 0.95, r1);
       vec3 weiss = mix(vec3(0.36, 0.33, 0.31), vec3(0.34, 0.18, 0.15), smoothstep(1.3, 2.8, r0) * 0.60);
-      float faser = b.r; vec3 ir = mix(uIris * 0.55, uIris * 1.9, faser);
+      float faser = b.r; vec3 ir = mix(uIris * 0.65, uIris * 2.3, faser);
       ir = mix(ir, uIrisInnen * (0.7 + faser * 1.3), smoothstep(0.72, 0.42, r1 + (b.g - 0.5) * 0.22) * 0.85);
       ir *= mix(0.22, 1.0, smoothstep(1.0, 0.80, r1));              // dunkler Rand
       ir *= smoothstep(uPupille - 0.03, uPupille + 0.05, r1);        // Pupille
@@ -128,7 +126,7 @@ export function auge(ordner) {
 
 // ---------- Zähne ----------
 export function zaehne() {
-  return mitAtmosphaere(new THREE.MeshStandardMaterial({ color: 0xb8a894, roughness: 0.35 }), { art: 'figur', staub: 0, stueck: { name: 'zaehne', saum: 0, ...PUNKT, kopf: 'varying float vHohl;', licht: 'float tief = 0.10 + 0.5 * vHohl; reflectedLight.indirectDiffuse *= tief; reflectedLight.directDiffuse *= tief; reflectedLight.directSpecular *= tief;' } });
+  return mitAtmosphaere(new THREE.MeshStandardMaterial({ color: 0xd2c6b6, roughness: 0.30 }), { art: 'figur', staub: 0, stueck: { name: 'zaehne', saum: 0, ...PUNKT, kopf: 'varying float vHohl;', licht: 'float tief = 0.02 + 0.66 * vHohl * vHohl; reflectedLight.indirectDiffuse *= tief; reflectedLight.directDiffuse *= tief; reflectedLight.directSpecular *= tief;' } });
 }
 
 // ---------- Wimpern ----------

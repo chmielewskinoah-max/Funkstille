@@ -38,5 +38,7 @@ export class Leistung {
   }
 
   stelle(f) { this.faktor = f; this.setzeSchaerfe(); }
+  /** neue Ansicht: darf wieder ausprobieren, ob ein weicheres Bild hilft */
+  neueAnsicht() { this.gesperrt = false; this.versuche = this.langsam = this.schnell = 0; this.pause(); }
   pause() { this.bilder = this.zeit = this.laengstes = 0; }
 }

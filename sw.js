@@ -1,8 +1,8 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = '661416b';
-const INFO = { nummer: '1.02', neues: 'Versionsanzeige, Update-Knopf' };
+const VERSION = 'ed66f78';
+const INFO = { nummer: '1.03', neues: 'Mund, Brauen, freundlicherer Blick' };
 const DATEIEN = {
   'einstellungen.js': 'ebc2890a6697',
   'figur/auge.webp': '163ea68c0d21',
@@ -10,11 +10,11 @@ const DATEIEN = {
   'figur/berg-fein.webp': '45d1f54e76d7',
   'figur/berg.glb': 'bbad426f9b44',
   'figur/haar.webp': 'a383042308e3',
-  'figur/haut-fein.webp': '86d3e35b80d2',
-  'figur/haut.webp': '406a7c1e708d',
+  'figur/haut-fein.webp': '0abbcdd328d6',
+  'figur/haut.webp': '21870958fe68',
   'figur/koerper-fein.webp': 'ebd5e098081f',
-  'figur/koerper.webp': 'c4401346017d',
-  'figur/mara.glb': '021708361691',
+  'figur/koerper.webp': '703b1deac637',
+  'figur/mara.glb': 'c02694b93ff0',
   'figur/pack-farbe.webp': '3ac9ff3c360d',
   'figur/pack-fein.webp': '2370dd41c025',
   'figur/schlicht-farbe.webp': '812602f87f98',
@@ -36,21 +36,21 @@ const DATEIEN = {
   'lib/three.core.js': '613e370f7663',
   'lib/three.module.js': '104f56145899',
   'manifest.json': '7f25fa2550cb',
-  'neuigkeiten.js': '057a3d64fe21',
-  'src/anzeige/betrachter.js': '8940fe2712a1',
-  'src/anzeige/leistung.js': '4fd4f8228913',
+  'neuigkeiten.js': '8561a2b8a5f3',
+  'src/anzeige/betrachter.js': '266ff299b4bf',
+  'src/anzeige/leistung.js': '806a4f1666ef',
   'src/anzeige/menue.js': 'fce8edd7a342',
   'src/app.js': '88d9b80208ab',
   'src/boden.js': '234122f252b9',
   'src/eingabe.js': '1c8323e931c5',
-  'src/figur/bewegung.js': 'b791ea7e1dbf',
+  'src/figur/bewegung.js': 'b2fcc01cb307',
   'src/figur/kleidung.js': 'b97f7a369b2b',
-  'src/figur/mara.js': '65b767bbfff2',
+  'src/figur/mara.js': 'e0e731f45040',
   'src/figur/schal.js': '033fad3e5768',
   'src/figur/steuerung.js': '8dc8757906cc',
-  'src/figur/stoffe.js': 'b835d99da0f7',
+  'src/figur/stoffe.js': '79e45da02968',
   'src/kamera.js': 'dc1303a51d38',
-  'src/main.js': '0cf25b4cad67',
+  'src/main.js': '3acaec11d677',
   'src/speicher.js': 'bf75f78b31b9',
   'src/weg.js': '9c2c3197f1cd',
   'src/welt/atmosphaere.js': '8d1e17057e7d',
@@ -61,7 +61,7 @@ const DATEIEN = {
   'src/welt/spuren.js': '7ca620fc3acf',
   'src/welt/wetter.js': 'e972fa688cdb',
   'texte.js': 'adf9b55c102e',
-  'src/version.js': 'f4d8ab59eb9c',
+  'src/version.js': '9874b7617e18',
 };
 /* LISTE-ENDE */
 

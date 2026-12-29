@@ -89,25 +89,28 @@ def quellen(P, Nn, da):
 HAUT = np.array([.430, .232, .138])         # Grundton der Haut (linear)
 LIPPEN = np.array([.270, .096, .080])        # Lippenfarbe (linear)
 BRAUEN_HOCH = dict(innen=(0., 0.), mitte=(0., 0.), aussen=(0., 0.))     # Brauen höher setzen: Oberkante, Unterkante (Bildpunkte, 4,6 = 1 mm)
+AUGENHELL = .42      # wie stark der Schatten zwischen Braue und Auge aufgehellt wird
 BRAUEN_DICHTE = 0.; BRAUE_LAENGER = .0065
 def ab_(w, ix, N): z = np.zeros((N, N), np.float32); z[ix] = w; return z
 # Form einer Braue von innen nach außen in mm: Abstand zur Mitte, Unterkante und Oberkante (über der Augenmitte)
-BRAUE = np.array([(11., 13.6, 18.6), (14., 13.2, 19.6), (20., 14.0, 20.9), (27., 15.7, 22.3), (34., 17.4, 23.2), (40., 18.1, 22.9), (46., 17.6, 21.2), (52., 15.6, 18.1), (57., 13.0, 14.6), (60.5, 10.8, 11.6)])/1000
+BRAUE = np.array([(10.4, 13.6, 19.0), (13.6, 13.0, 20.3), (20., 13.7, 21.7), (27., 15.3, 23.1), (34., 16.9, 24.0), (40., 17.6, 23.7), (46., 17.1, 22.1), (52., 15.2, 19.0), (57.5, 12.6, 15.3), (61.5, 10.3, 11.6)])/1000
+BRAUE_TIEFER, BRAUE_NEIGUNG = .0010, .050      # alle Brauen tiefer (Meter); Neigung: größer = außen höher
+BRAUE[:, 1:] += -BRAUE_TIEFER+(BRAUE[:, :1]-.027)*BRAUE_NEIGUNG
 def brauenende(bild, N, saat=8):
     """malt die Brauen Haar für Haar: innen aufgestellt, dann nach außen gelegt, am Ende spitz auslaufend"""
     from PIL import ImageDraw; from scipy.spatial import cKDTree; from scipy.interpolate import PchipInterpolator
     ay = np.load(S+'/ref/lm.npy', allow_pickle=True).item()['auge'][1]; r = np.random.default_rng(saat); P = bild['P']; gr = 2 if N > 1500 else 4; bi = Image.new('L', (N*gr, N*gr), 0); zd = ImageDraw.Draw(bi)
     wo = np.where(bild['da'] & (P[..., 2] > .05) & (P[..., 1] > ay+.004) & (P[..., 1] < ay+.036)); bm = cKDTree(P[wo][:, :2]); u = np.linspace(0, 1, len(BRAUE)); x_, un, ob = [PchipInterpolator(u, BRAUE[:, k]) for k in range(3)]
     for s_ in (1, -1):
-        for i in range(2300):
+        for i in range(3400):
             t = r.uniform(0, 1)**1.12; o = r.beta(1.25, 1.25)*2-1; m = np.array([x_(t), ay+(un(t)+ob(t))/2+o*(ob(t)-un(t))/2]); ri = np.array([x_.derivative()(t), (un.derivative()(t)+ob.derivative()(t))/2]); ri /= np.linalg.norm(ri)
             w = np.interp(t, [0, .10, .25, .5, 1], [1.25, .85, .45, .16, .02])-o*np.interp(t, [0, .2, .6], [.15, .42, .35])+r.normal(0, .10); l = np.interp(t, [0, .3, .7, 1], [.0050, .0068, .0062, .0040])*r.uniform(.7, 1.1); bieg = -np.interp(t, [0, .3, 1], [.5, .35, .15])
             q = [m]; [q.append(q[-1]+l/7*np.array([ri[0]*np.cos(w_)-ri[1]*np.sin(w_), ri[0]*np.sin(w_)+ri[1]*np.cos(w_)])) for w_ in w+bieg*np.linspace(0, 1, 7)]; pt = np.array(q)-ri*l*.35; pt[:, 0] *= s_
             _, k_ = bm.query(pt); uv = np.stack([wo[1][k_], wo[0][k_]], 1)*float(gr)+gr/2
             if np.abs(np.diff(uv, axis=0)).max() > 30*gr*N/1024: continue
-            uv = np.stack([np.convolve(np.pad(uv[:, c], 1, mode='edge'), [.25, .5, .25], 'valid') for c in (0, 1)], 1); st = np.interp(t, [0, .06, .18, .8, 1], [.35, .60, .92, .95, .75])*r.uniform(.55, 1)
+            uv = np.stack([np.convolve(np.pad(uv[:, c], 1, mode='edge'), [.25, .5, .25], 'valid') for c in (0, 1)], 1); st = np.interp(t, [0, .06, .18, .8, 1], [.18, .46, .90, .95, .75])*r.uniform(.55, 1)
             for k in range(7): zd.line([tuple(uv[k]), tuple(uv[k+1])], fill=int(255*st*[.55, .9, 1, 1, .9, .7, .4][k]), width=max(1, round([3, 4, 4, 4, 3, 2, 2][k]*N*gr/4096)))
-    a = np.asarray(bi.resize((N, N), Image.LANCZOS)).astype(np.float32)/255; a = np.clip(a*.85+nd.gaussian_filter(a, 2.5*N/1024)*.62, 0, .96); bild['farbe'] = bild['farbe']*(1-a[..., None])+np.array([.0150, .0095, .0068])*a[..., None]; bild['rau'] = bild['rau']+.12*a
+    a = np.asarray(bi.resize((N, N), Image.LANCZOS)).astype(np.float32)/255; a = np.clip(a*.88+nd.gaussian_filter(a, 2.5*N/1024)*.80, 0, .96); bild['farbe'] = bild['farbe']*(1-a[..., None])+np.array([.0150, .0095, .0068])*a[..., None]; bild['rau'] = bild['rau']+.12*a
 def augenrahmen(bild, N, ringe, q):
     """dunkle Wimpernlinie am Lidrand; Haut um die Augen heller und weniger rot"""
     from scipy.spatial import cKDTree
@@ -115,7 +118,8 @@ def augenrahmen(bild, N, ringe, q):
     for s_, weg in ringe.items():
         l = q[weg]; ia = np.argmax(np.abs(l[:, 0])); mi = (l.max(0)+l.min(0))/2; d0 = np.hypot((P[..., 0]-mi[0])/.027, (P[..., 1]-mi[1]-.003)/.020); m = stufe(1.25, .75, d0)*(P[..., 2] > .06)
         if not m.any(): continue
-        hell = lum*(1+.95*m*np.clip(1.15-lum/(HAUT@np.array([.3, .55, .15])), 0, 1)); bild['farbe'] = bild['farbe']*(hell/np.maximum(lum, 1e-3))[..., None]; bild['farbe'] = bild['farbe']*(1-.55*m[..., None])+hell[..., None]*HL*np.array([.97, 1.015, 1.03])*.55*m[..., None]; lum = bild['farbe']@np.array([.3, .55, .15])
+        hell = lum*(1+1.25*m*np.clip(1.15-lum/(HAUT@np.array([.3, .55, .15])), 0, 1)); bild['farbe'] = bild['farbe']*(hell/np.maximum(lum, 1e-3))[..., None]; bild['farbe'] = bild['farbe']*(1-.55*m[..., None])+hell[..., None]*HL*np.array([.97, 1.015, 1.03])*.55*m[..., None]; lum = bild['farbe']@np.array([.3, .55, .15])
+        au_ = np.hypot((P[..., 0]-mi[0]+s_*.003)/.026, (P[..., 1]-mi[1]-.0105)/.0095); bild['farbe'] = bild['farbe']*(1+AUGENHELL*stufe(1.25, .35, au_)*(P[..., 2] > .06))[..., None]      # Schatten unter der Braue aufhellen
         nah = np.where((np.linalg.norm(P-mi, axis=-1) < .035) & bild['da'])
         for teil, breit, st in ((l[:ia+1], .0013, .88), (np.r_[l[ia:], l[:1]][::-1], .0007, .30)):
             u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(teil, axis=0), axis=1))]; u /= u[-1]; t = np.linspace(0, 1, 400); d, k = cKDTree(np.stack([np.interp(t, u, teil[:, c]) for c in range(3)], 1)).query(P[nah]); a = stufe(breit*np.interp(t[k], [0, .3, .9], [.5, 1, 1.35]), .0001, d)*st*np.interp(t[k], [0, .12, .35], [.15, .7, 1])
@@ -140,13 +144,13 @@ def lege_auf(bild, N):
     # verdeckte Stellen (Lippeninnenseite, Nasenloch) aus der Umgebung füllen
     lig = nd.distance_transform_edt(~gut, return_distances=False, return_indices=True); q = np.where(gut[..., None], q, q[tuple(lig)]); q = np.where(gut[..., None], q, np.stack([g(q[..., k], 2) for k in range(3)], -1)); merk = merk[tuple(lig)]
     # Lippen: gleichmäßige natürliche Farbe, Falten bleiben erhalten
-    lm_ = np.clip(merk*1.15-.05, 0, 1); lz = np.zeros((N, N), np.float32); lz[ix] = mund; lm_ = lm_*lz; Yl = q@[.3, .55, .15]; Yt = g(Yl*lm_, 9)/np.maximum(g(lm_, 9), 1e-3); lf = np.clip(Yl/np.maximum(Yt, .02), .45, 1.35)[..., None]*LIPPEN; lk = lm_[..., None]*.80
+    lm_ = np.clip(merk*1.15-.05, 0, 1); lz = np.zeros((N, N), np.float32); lz[ix] = mund; lm_ = lm_*lz; Yl = q@[.3, .55, .15]; Yt = g(Yl*lm_, 9)/np.maximum(g(lm_, 9), 1e-3); lf = np.clip(Yl/np.maximum(Yt, .02), .72, 1.22)[..., None]*LIPPEN; lk = lm_[..., None]*.80
     grund = np.stack([g(bild['farbe'][..., c], 3) for c in range(3)], -1)*.8+HAUT*.2; neu = q*grund*(1-lk)+lf*lk; W = np.zeros((N, N), np.float32); zone = np.maximum(stufe(au[1]+.034, au[1]+.022, y)*stufe(.050, .036, np.abs(x)+.25*np.maximum(au[1]-.045-y, 0)), stufe(1.25, .85, np.hypot((np.abs(x)-.031)/.0235, (y-au[1]-.006)/.021)))*stufe(mu[1]-.052, mu[1]-.034, y); W[ix] = zone
     sicher = np.clip(g(sw, 10)/.25, 0, 1); nahm = np.zeros((N, N), np.float32); nahm[ix] = np.maximum(mund, 0); W = W*np.maximum(sicher, nahm); W = np.clip(g(W, 4), 0, 1); W[~feld] = 0; W = np.maximum(W, nahm*feld)
     bild['farbe'] = bild['farbe']*(1-W[..., None])+neu*W[..., None]; lippe = np.clip(merk*1.2-.1, 0, 1)*W*nahm
     brauenende(bild, N)
     # feine Unebenheiten aus den Bildern: Lippenfalten, Poren, Brauenhaare
-    Yn = np.log(np.maximum(neu@[.3, .55, .15], .003)); d = np.clip(Yn-g(Yn, 3.), -.5, .5)*W; h = d*(1.2e-4+1.6e-4*lippe); ny = -(np.roll(h, -1, 0)-np.roll(h, 1, 0))/(2*bild['ty']); nx = -(np.roll(h, -1, 1)-np.roll(h, 1, 1))/(2*bild['tx'])
+    Yn = np.log(np.maximum(neu@[.3, .55, .15], .003)); d = np.clip(Yn-g(Yn, 3.), -.5, .5)*W; h = d*(1.2e-4+.8e-4*lippe); ny = -(np.roll(h, -1, 0)-np.roll(h, 1, 0))/(2*bild['ty']); nx = -(np.roll(h, -1, 1)-np.roll(h, 1, 1))/(2*bild['tx'])
     no = bild['normal'].copy(); no[..., 0] += np.clip(nx, -.35, .35); no[..., 1] += np.clip(ny, -.35, .35); no[..., 2] = np.maximum(no[..., 2], .3); bild['normal'] = no/np.linalg.norm(no, axis=-1, keepdims=True); bild['rau'] = bild['rau']*(1-.36*lippe)+.10*np.clip(-d*2, 0, 1); bild['lippe'] = lippe; bild['W'] = W
 if __name__ == '__main__':
     import sys; from PIL import ImageDraw

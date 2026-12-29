@@ -9,6 +9,7 @@ for s in (1, -1):
     w_ = _wg[q[_wg, 0]*s > 0]
     if os.path.exists(BAU+'/auge_ziel.npz'): q = li.forme(q, li.ring(F, GESICHTSFLAECHEN[her], q, KUGEL[s][0]), KUGEL[s][0], ORT['augeL' if s > 0 else 'augeR'], w_, np.load(BAU+'/auge_ziel.npz'))
     q = li.lider_frei(q, w_, *KUGEL[s])
+import lippen as lp; _i, _d = ziel('expression/units/caucasian/mouth-open'); _dp = np.zeros_like(P); np.add.at(_dp, _i, _d/10); q, LIPPE_Y = lp.forme(q, F, GESICHTSFLAECHEN[her], MUNDRAUM[her], (M@_dp)[:, 1])
 n = normalen(q, F)
 v, t, FN = ecken(F, FU); uo = uv[t]; un = ht.kopf_uv(uo); dabei = GESICHTSFLAECHEN[her] | (MUNDRAUM[her])
 nu, inv = np.unique(FN[dabei], return_inverse=True); FN = inv.reshape(-1, 4); v = v[nu]; uo = uo[nu]; un = un[nu]; T = dreiecke(FN); FK = F[dabei]
@@ -42,14 +43,20 @@ if N and FOTOS:
     no = bild['normal']; nb = np.stack([no[..., 0]*.5+.5, no[..., 1]*.5+.5, np.clip(bild['rau'], 0, 1)], -1)      # blau = Rauheit, z wird im Spiel ausgerechnet
     Image.fromarray((nb*255+.5).astype(np.uint8)).save(AUS+'/haut-fein.webp', quality=86, method=5)
 # Formen: Blinzeln, Lächeln …
+def regung(namen):
+    """Summe mehrerer Gesichtsregungen; ':unten' nimmt nur den Teil unterhalb der Augenmitte (Unterlid), ':oben' nur den darüber"""
+    dp = np.zeros_like(P); y0 = ORT['augeL'][1]
+    for k, g in namen.items():
+        k, _, teil = k.partition(':'); i, d = ziel('expression/units/caucasian/'+k); w = np.ones(len(i)) if not teil else ht.stufe(.001, -.003, P[i, 1]-y0) if teil == 'unten' else ht.stufe(-.003, .001, P[i, 1]-y0); np.add.at(dp, i, d*g*w[:, None]/10)
+    return dp
 def morph(namen):
-    dp = np.zeros_like(P)
-    for k, g in namen.items(): i, d = ziel('expression/units/caucasian/'+k); np.add.at(dp, i, d*g/10)
-    q2 = M@(P+dp); return (q2-q)[v], (normalen(q2, F)-n)[v]
-FORMEN = {'blinzeln': {'eye-left-closure': 1, 'eye-right-closure': 1}, 'laecheln': {'mouth-corner-puller': .8, 'eye-left-slit': .15, 'eye-right-slit': .15}, 'mundauf': {'mouth-open': .35, 'mouth-part-later': .3}, 'anstrengung': {'eyebrows-left-down': .7, 'eyebrows-right-down': .7, 'eye-left-slit': .45, 'eye-right-slit': .45, 'nose-compression': .25}}
+    dp = regung(namen)
+    d = M@dp; d = d+(M@P-q)*(ht.stufe(.034, .024, np.abs(q[:, 1]-ORT['augeL'][1]))*(q[:, 2] > .06))[:, None] if 'eye-left-closure' in namen and namen['eye-left-closure'] == 1 else d; return d[v], (normalen(q+d, F)-n)[v]
+FORMEN = {'blinzeln': {'eye-left-closure': 1, 'eye-right-closure': 1}, 'laecheln': {'mouth-corner-puller': .8, 'eye-left-slit': .15, 'eye-right-slit': .15}, 'mundauf': {'mouth-open': .35, 'mouth-part-later': .3}, 'anstrengung': {'eyebrows-left-down': .7, 'eyebrows-right-down': .7, 'eye-left-slit': .45, 'eye-right-slit': .45, 'nose-compression': .25},
+    'freundlich': {'mouth-corner-puller': .28, 'eye-left-slit:unten': .65, 'eye-right-slit:unten': .65, 'eye-left-opened-up:oben': .32, 'eye-right-opened-up:oben': .32}}      # freundlicher Blick: Unterlid leicht gehoben, Oberlid offener, Mundwinkel etwas hoch
 import hohl as hh
 augen_netz = (auge, dreiecke(af)); dicht = hh.baum([(q[v], T), augen_netz])
-HK = hh.frei(dicht, q[v], n[v], .09, 40); print('Schatten', round(time.time()-t0, 1))
+HK = hh.frei(dicht, q[v], n[v], .09, 40); HK = np.where(mraum, HK*.15, HK); _a = np.hypot((np.abs(q[v][:, 0])-.031)/.026, (q[v][:, 1]-ORT['augeL'][1]-.007)/.014); HK = HK+(1-HK)*.55*ht.stufe(1.2, .6, _a)*(q[v][:, 2] > .08)*(~mraum); print('Schatten', round(time.time()-t0, 1))
 g = GLB(); sk = skelett_in(g)
 def rein(name, p, n, F, uv, W, formen=None, **k):
     j, w = beste4(W); return g.netz(name, p, n, dreiecke(F) if F.shape[1] == 4 else F, uv=uv, gelenke=j, gewichte=w, formen=formen, material=g.material(name), skin=sk, **k)
@@ -80,6 +87,7 @@ for s in (1, -1):
     for i in range(nr+1): m = na[ix[i, 0]]+na[ix[i, ns]]; na[ix[i, 0]] = na[ix[i, ns]] = m/np.linalg.norm(m)
     Wa = np.zeros((len(pts), len(NAMEN))); Wa[:, NR['augeL' if s > 0 else 'augeR']] = 1
     rein('auge'+('L' if s > 0 else 'R'), pts, na, Fa, uvs, Wa, hohl=li.lidschatten(pts, q[RING[s]])); print('Auge', c.round(4), round(r, 4), ORT['augeL'].round(4))
+ZAHN_Z = .1530
 def karten(name, neu, formen=False):
     qz, fz, uz, fu, mm = zutat(name, P); vv, tt, ff = ecken(fz, fu); nn = normalen(qz, fz)
     _, naeh = cKDTree(q).query(qz); Wz = Wk[naeh]
@@ -87,10 +95,12 @@ def karten(name, neu, formen=False):
     if formen:
         fm = {}
         for k, x in FORMEN.items():
-            dp = np.zeros_like(P)
-            for kk, gg in x.items(): i, d = ziel('expression/units/caucasian/'+kk); np.add.at(dp, i, d*gg/10)
+            dp = regung(x)
             q2 = zutat(name, P+dp)[0]; fm[k] = ((q2-qz)[vv], np.zeros_like(qz[vv]))
     if neu == 'zaehne': m_z = np.array([0, qz[:, 1].mean(), qz[:, 2].min()]); qz = m_z+(qz-m_z)*[.76, .95, .90]
+    if neu == 'zaehne':      # eigene Schneidezähne vor die alte Zahnreihe setzen
+        zp, zn, zf, zh = lp.zaehne(LIPPE_Y, ZAHN_Z); k0 = len(vv); nul = np.zeros_like(zp); wz_ = np.zeros((len(zp), len(NAMEN))); wz_[:, NR['kopf']] = 1; fm = {k: (np.concatenate([a, nul]), np.concatenate([b, nul])) for k, (a, b) in fm.items()}
+        rein(neu, np.concatenate([qz[vv], zp]), np.concatenate([nn[vv], zn]), np.concatenate([ff, zf+k0]), np.zeros((k0+len(zp), 2)), np.concatenate([Wz[vv], wz_]), fm, hohl=np.concatenate([np.full(k0, .12), zh])); return qz
     rein(neu, qz[vv], nn[vv], ff, np.stack([uz[tt][:, 0], 1-uz[tt][:, 1]], 1), Wz[vv], fm, hohl=hh.frei(hh.baum([(q[v], T), (qz, dreiecke(fz))]), qz[vv], nn[vv], .05, 32, ab=.004) if neu.startswith('haar') else np.interp(qz[vv][:, 1]-ORT['augeL'][1], [-.005, -.001], [.42, 1.]) if neu == 'wimpern' else np.ones(len(vv))); return qz
 from scipy.spatial import cKDTree
 # Wimpern: einzeln, wandern beim Blinzeln mit dem Lid und klappen dabei nach unten

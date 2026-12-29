@@ -226,6 +226,15 @@ async function teilMara() {
   const danach = await seite.evaluate(() => ({ szene: spiel.mara.objekt.parent === spiel.szene, titel: spiel.lage }));
   pruefe('Danach ist sie wieder im Schnee, mit Bergausrüstung', danach.szene && danach.titel === 'titel' && (await sichtbar()).join() === imSpiel.join());
 
+  // Von Nahem werden die Schuhe zur Entlastung weggelassen, ganz im Bild und danach im Spiel müssen sie da sein
+  await seite.click('#maraknopf'); await warte();
+  const schuhe = await seite.evaluate(() => {
+    const b = spiel.betrachter, da = (knopf) => { [...b.fenster.querySelectorAll('button')].find((k) => k.textContent === knopf).click(); for (let i = 0; i < 90; i++) b.aktualisiere(1 / 60); b.zeichne(); return spiel.mara.teil('teile_schuhe').visible; };
+    const [ganz, nah] = [...b.fenster.querySelectorAll('.wahl')[1].children].map((k) => k.textContent); return { ganz: da(ganz), nah: da(nah) };
+  });
+  await seite.getByRole('button', { name: 'Zurück' }).click(); await seite.waitForFunction(() => !spiel.betrachter.offen);
+  pruefe('Schuhe: ganz im Bild da, von Nahem weggelassen, im Spiel wieder da', schuhe.ganz && !schuhe.nah && (await sichtbar()).join() === imSpiel.join());
+
   // Die Füße dürfen beim Gehen weder schweben noch rutschen
   const fuss = await seite.evaluate(() => {
     const { mara: m } = spiel, V = spiel.kamera.kamera.position.constructor, z = { modus: 'geht', tempo: 1.6, blick: 0, wind: { staerke: 0, tempo: 0, richtung: new V(1, 0, 0) }, boden: () => 0 }, dt = 1 / 60;

@@ -1,4 +1,4 @@
 // Wird automatisch geschrieben von werkzeuge/app-bauen.mjs
-export const VERSION = '661416b';
-export const NUMMER = '1.02';
-export const NEUES = 'Versionsanzeige, Update-Knopf';
+export const VERSION = 'ed66f78';
+export const NUMMER = '1.03';
+export const NEUES = 'Mund, Brauen, freundlicherer Blick';

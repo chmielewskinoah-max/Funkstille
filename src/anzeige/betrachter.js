@@ -9,6 +9,7 @@ import { U } from '../welt/atmosphaere.js';
 const HINTERGRUND = 0x23282d;
 const NAH = 0.55, WEIT = 6;                       // Abstand der Kamera in Metern
 const GANZ = { hoehe: 0.79, abstand: 5.3 }, GESICHT = { hoehe: 1.625, abstand: 1.05 };
+const SCHUHHOEHE = 0.45;
 const klemme = (v, a, b) => Math.min(b, Math.max(a, v));
 const el = (name, klasse, text) => { const e = document.createElement(name); if (klasse) e.className = klasse; if (text) e.textContent = text; return e; };
 
@@ -26,7 +27,7 @@ export class Betrachter {
   baueSzene() {
     const s = this.szene = new THREE.Scene(); s.background = new THREE.Color(HINTERGRUND);
     const haupt = this.haupt = new THREE.DirectionalLight(0xffe6cf, 2.4); haupt.position.set(1.15, 2.25, 2.7); haupt.target.position.set(0, 0.85, 0);
-    haupt.castShadow = true; haupt.shadow.mapSize.set(2048, 2048); haupt.shadow.bias = -0.0004; haupt.shadow.normalBias = 0.004; haupt.shadow.radius = 3;
+    haupt.castShadow = true; haupt.shadow.mapSize.set(2048, 2048); haupt.shadow.bias = -0.0004; haupt.shadow.normalBias = 0.004; haupt.shadow.radius = 3; haupt.shadow.autoUpdate = false; this.nummer = 0;
     Object.assign(haupt.shadow.camera, { left: -1, right: 1, top: 1.1, bottom: -1.1, near: 0.5, far: 7 });
     const fuell = new THREE.DirectionalLight(0xd6dce8, 0.6); fuell.position.set(-2.2, 1.9, 1.0);
     const kante = new THREE.DirectionalLight(0xe8e4e0, 1.5); kante.position.set(-0.8, 2.5, -2.5);
@@ -71,7 +72,7 @@ export class Betrachter {
     this.beschaeftigt = true; this.fenster.classList.add('laedt');
     try { await this.mara.zieheAn(name); } catch (e) { console.error(e); }
     for (const k in this.kleider) this.kleider[k].setAttribute('aria-pressed', String(k === this.mara.kleid));
-    this.beschaeftigt = false; this.fenster.classList.remove('laedt');
+    this.beschaeftigt = false; this.nummer = 1; this.fenster.classList.remove('laedt'); // Schatten passend zur neuen Kleidung
   }
 
   oeffne() {
@@ -79,13 +80,14 @@ export class Betrachter {
     this.offen = true; this.fenster.hidden = false; this.vorher = { kleid: this.mara.kleid, eltern: this.mara.objekt.parent, werte: ['uFigurStaub', 'uSicht', 'uSonnenKraft', 'uFigurSonne'].map((k) => [k, U[k].value]), farbe: U.uSonnenFarbe.value.clone(), hell: this.bild.toneMappingExposure };
     this.szene.add(this.mara.objekt, this.mara.schal); this.mara.objekt.position.set(0, 0, 0); this.mara.objekt.rotation.y = 0; this.mara.neuAnfang();
     Object.assign(this.soll, GANZ, { dreh: 0.35, hoch: 0.04 }); Object.assign(this.ist, this.soll, { dreh: 0.9, abstand: 6 });
-    this.licht(true); this.beiOeffnen?.(); this.zieheAn(this.mara.kleid);
+    this.licht(true); this.nummer = 1; this.beiOeffnen?.(); this.zieheAn(this.mara.kleid);
   }
 
   async schliesse() {
     if (!this.offen || this.beschaeftigt) return;
     if (this.mara.kleid !== this.vorher.kleid) await this.zieheAn(this.vorher.kleid);
     this.offen = false; this.fenster.hidden = true;
+    this.mara.teil('teile_schuhe').visible = true; // von Nahem ausgeblendet, im Spiel wieder da
     this.vorher.eltern.add(this.mara.objekt, this.mara.schal); this.licht(false); this.beiSchliessen?.();
   }
 
@@ -109,5 +111,13 @@ export class Betrachter {
     this.mara.aktualisiere(dt, this.zustand);
   }
 
-  zeichne() { this.bild.render(this.szene, this.kamera); }
+  zeichne() {
+    // Von Nahem: Schuhe und Steigeisen sind nicht im Bild, also gar nicht erst berechnen
+    const schuhe = this.beschaeftigt ? null : this.mara.teil('teile_schuhe');
+    const k = this.kamera.position, unten = Math.min(1.5, this.ist.hoch + 0.25); // Blickwinkel am unteren Bildrand
+    if (schuhe) schuhe.visible = k.y - Math.tan(unten) * (Math.hypot(k.x, k.z) + 0.2) < SCHUHHOEHE;
+    // Mara bewegt sich hier kaum: den Schatten nur in jedem zweiten Bild neu berechnen
+    this.haupt.shadow.needsUpdate = (this.nummer = (this.nummer + 1) % 2) === 0;
+    this.bild.render(this.szene, this.kamera);
+  }
 }

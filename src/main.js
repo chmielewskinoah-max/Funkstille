@@ -65,8 +65,8 @@ const menue = new Menue($('menue'), {
   beiMara: () => betrachter.oeffne(),
 });
 const betrachter = new Betrachter(bild, $('betrachter'), mara, {
-  beiOeffnen: () => document.body.classList.add('mara-ansehen'),
-  beiSchliessen: () => { document.body.classList.remove('mara-ansehen'); eingabe.loslassen(); zuletzt = 0; nachNeustart(); },
+  beiOeffnen: () => { document.body.classList.add('mara-ansehen'); leistung.neueAnsicht(); },
+  beiSchliessen: () => { document.body.classList.remove('mara-ansehen'); leistung.neueAnsicht(); eingabe.loslassen(); zuletzt = 0; nachNeustart(); },
 });
 $('maraknopf').addEventListener('click', () => betrachter.oeffne());
 eingabe.beiMenue = () => (betrachter.offen ? betrachter.schliesse() : menue.umschalten());

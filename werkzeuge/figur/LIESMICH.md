@@ -10,6 +10,7 @@ Man braucht sie nur, wenn sich Maras **Form** ändern soll: Gesicht, Körper, Sc
 | `pack.py` (nutzt `berg.py`) | Berganzug, Kapuze, Rucksack, Gurt, Steigeisen → `berg.glb` |
 | `haare.py` | offenes Haar und die Strähnen unter der Mütze |
 | `lider.py` | Augenform, Lidrand und einzelne Wimpern |
+| `lippen.py` | Mundöffnung, runde Unterlippe und die sichtbaren Schneidezähne |
 | `foto.py` | malt Haut, Lippen und Brauen nach den Referenzbildern → `haut.webp` |
 | `gesicht_form.npz`, `auge_ziel.npz` | gemessene Gesichts- und Augenform aus den Referenzbildern |
 | `iris.py` | Bild der Iris → `auge.webp` |
@@ -28,7 +29,7 @@ Die Vorlage ist der freie Grundkörper von MakeHuman (CC0, siehe `figur/LIZENZ-M
 Die beiden Referenzbilder liegen **nicht** im Projekt. Ohne sie baut `kopf.py` die Form neu und lässt `haut.webp` unverändert.
 Die Gesichtsform wurde einmal daraus gemessen (`passform.py`, `passform2.py`, `bias.py`, `lidform.py`) und steckt fertig in den `.npz`-Dateien.
 
-Schnell geändert sind in `foto.py` die Brauen (`BRAUE`: Form in Millimetern) und die Lippenfarbe (`LIPPEN`), in `lider.py` die Wimpern (`WIMPERN`),
+Schnell geändert sind in `foto.py` die Brauen (`BRAUE`: Form in Millimetern, `BRAUE_TIEFER` und `BRAUE_NEIGUNG`: Höhe und Tilt) und die Lippenfarbe (`LIPPEN`), in `lider.py` die Wimpern (`WIMPERN`),
 in `pack.py` die Weite des Schlauchschals (`SCHAL_WEITE`) und die Form der Skibrille (`BRILLE`).
 
 ## Bauen

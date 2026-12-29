@@ -151,7 +151,7 @@ export class Bewegung {
     if (this.naechstesBlinzeln < 0) { this.lid = 1; this.naechstesBlinzeln = 1.8 + Math.random() * 3.8; }
     this.lid = Math.max(0, this.lid - dt / 0.20);
     const zu = Math.sin(Math.min(1, this.lid) * Math.PI) ** 0.7;
-    const form = { blinzeln: Math.max(zu, 0.10 * kraft), anstrengung: 0.45 * kraft + 0.15 * g, mundauf: Math.max(0, (0.10 + 0.16 * atem) * g), laecheln: 0 };
+    const form = { blinzeln: Math.max(zu, 0.10 * kraft), anstrengung: 0.45 * kraft + 0.15 * g, mundauf: Math.max(0, (0.10 + 0.16 * atem) * g), laecheln: 0, freundlich: (1 - Math.min(1, kraft + 0.4 * g)) * (1 - zu) };
     for (const n of this.gesicht) for (const f in form) { const i = n.morphTargetDictionary?.[f]; if (i !== undefined) n.morphTargetInfluences[i] = form[f]; }
   }
 }

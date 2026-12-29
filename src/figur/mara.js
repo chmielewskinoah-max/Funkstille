@@ -57,8 +57,9 @@ export async function ladeMara(kleid) {
       }
       m.bind(skelett, m.bindMatrix); // alle Teile hängen am selben Skelett
       m.frustumCulled = false; m.receiveShadow = true; m.castShadow = WIRFT_SCHATTEN.test(m.name);
-      if (m.name.startsWith('auge')) m.receiveShadow = false; // Schattenkanten auf dem Augapfel sehen unruhig aus
+      if (m.name.startsWith('auge') || m.name === 'zaehne') m.receiveShadow = false; // Schattenkanten auf Augapfel und Zähnen sehen unruhig aus
       if (m.name === 'wimpern') m.renderOrder = 2;
+      if (/^(fell|straehnen|haar)/.test(m.name)) m.renderOrder = 1; // Haare zuletzt: was hinter Gesicht und Jacke liegt, wird nicht berechnet
       objekt.add(m);
     }
     return liste;
