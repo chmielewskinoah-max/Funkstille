@@ -53,6 +53,7 @@ function gitter(nx, ny, f) {
   geo.setAttribute('position', new THREE.BufferAttribute(ort, 3));
   geo.setIndex(index);
   geo.computeVertexNormals();
+  geo.userData.gitter = { nx, ny }; // für die Grafikstufen (gerade Anzahl an Feldern)
   return geo;
 }
 

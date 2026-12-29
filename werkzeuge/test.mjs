@@ -61,7 +61,14 @@ async function teilBeruehrung() {
   await seite.click('#menueknopf');
   await seite.evaluate(() => { const f = document.getElementById('wert-laufTempo'); f.value = 3; f.dispatchEvent(new Event('input')); });
   pruefe('Menü ändert Werte sofort', await seite.evaluate(() => spiel.werte.laufTempo) === 3);
+  // Grafikstufen: der Test-Bildschirm ist klein wie ein Handy, also Standard „Mittel“
+  const stufe = async (feld, name) => { if (name) await seite.locator(`#wert-${feld}`).getByRole('button', { name }).click(); return seite.evaluate(() => { spiel.schritt(1 / 60); return { m: spiel.werte.grafikMara, l: spiel.werte.grafikLandschaft, pelz: spiel.mara.teil('fell').geometry.drawRange.count, haut: spiel.mara.teil('haut').geometry.drawRange.count, flocken: spiel.wetter.flocken.geometry.instanceCount, schatten: spiel.luft.sonne.shadow.mapSize.x }; }); };
+  const s1 = await stufe('grafikMara'), sH = await stufe('grafikMara', 'Hoch'), sN = await stufe('grafikMara', 'Niedrig');
+  pruefe('Grafik Mara: 3 Stufen, weniger Pelz, Gesicht bleibt gleich', s1.m === 1 && s1.l === 1 && sH.m === 2 && sN.m === 0 && sN.pelz < s1.pelz && s1.pelz < sH.pelz && sN.haut === sH.haut);
+  const lH = await stufe('grafikLandschaft', 'Hoch'), lN = await stufe('grafikLandschaft', 'Niedrig');
+  pruefe('Grafik Landschaft: Stufen ändern Schnee und Schatten, Mara nicht', lN.flocken < lH.flocken && lN.schatten < lH.schatten && lN.pelz === lH.pelz && lN.m === 0);
   await seite.reload(); await seite.waitForFunction(() => window.spiel);
+  pruefe('Grafikstufen bleiben nach dem Neuladen', await seite.evaluate(() => spiel.werte.grafikMara === 0 && spiel.werte.grafikLandschaft === 0));
   pruefe('Werte bleiben nach dem Neuladen', await seite.evaluate(() => spiel.werte.laufTempo) === 3);
   await seite.click('#menueknopf'); await seite.getByRole('button', { name: 'Standardwerte' }).click();
   pruefe('Standardwerte wiederherstellen', await seite.evaluate(() => spiel.werte.laufTempo) !== 3);

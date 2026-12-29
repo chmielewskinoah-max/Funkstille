@@ -68,7 +68,7 @@ export class Wetter {
     const N = 11, geo = new THREE.InstancedBufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     geo.setIndex([0, 1, 2, 0, 2, 3]);
-    geo.instanceCount = N;
+    geo.instanceCount = N; this.anteil = 1;
     this.schwadenOrt = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('ort', this.schwadenOrt);
     this.schwaden = Array.from({ length: N }, (_, i) => ({ x: (Math.random() - 0.5) * 50, z: (Math.random() - 0.5) * 50, y: 0, saat: i / N }));
@@ -106,6 +106,9 @@ export class Wetter {
     szene.add(this.schwadenNetz);
   }
 
+  /** Grafikstufe: Anteil der Flocken und Anzahl der Schwaden */
+  grafik(anteil, schwaden) { this.anteil = anteil; this.schwadenNetz.geometry.instanceCount = Math.min(schwaden, this.schwaden.length); }
+
   aktualisiere(dt, werte, kamera, boden) {
     this.zeit += dt;
     const w = this.wind, t = this.zeit;
@@ -121,7 +124,7 @@ export class Wetter {
       v.addScaledVector(flug, dt * (0.75 + i * 0.25));
       v.x %= K[0]; v.y %= K[1]; v.z %= K[2];
     });
-    this.flocken.geometry.instanceCount = Math.round(HOECHSTENS * werte.schneeMenge * mische(0.35, 1, w.staerke));
+    this.flocken.geometry.instanceCount = Math.round(HOECHSTENS * this.anteil * werte.schneeMenge * mische(0.35, 1, w.staerke));
 
     const W = 26;
     this.schwaden.forEach((s, i) => {

@@ -1,4 +1,4 @@
 // Wird automatisch geschrieben von werkzeuge/app-bauen.mjs
-export const VERSION = 'ed66f78';
-export const NUMMER = '1.03';
-export const NEUES = 'Mund, Brauen, freundlicherer Blick';
+export const VERSION = '6d1e05c';
+export const NUMMER = '1.04';
+export const NEUES = 'Grafikstufen Mara und Landschaft';

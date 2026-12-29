@@ -11,6 +11,7 @@ import * as THREE from '../../lib/three.module.js';
 import { GLTFLoader } from '../../lib/GLTFLoader.js';
 import { KLEIDUNG } from './kleidung.js';
 import * as stoffe from './stoffe.js';
+import { GRAFIK_MARA as G, mischeStraehnen, zeigeAnteil } from '../grafik.js';
 import { Schal } from './schal.js';
 import { Bewegung } from './bewegung.js';
 
@@ -43,6 +44,12 @@ export async function ladeMara(kleid) {
   const netze = new Map(), geladen = new Map(), materialien = new Map();
   let skelett = null, an = null;
 
+  let stufe = 2;
+  /** Grafikstufe auf ein Teil anwenden */
+  const stelleEin = (m) => {
+    if (/^(fell|straehnen|haar)/.test(m.name)) { zeigeAnteil(m.geometry, (m.name === 'fell' ? G.pelz : G.haare)[stufe]); m.receiveShadow = G.haarSchatten[stufe]; }
+    if (/^teile_(schuhe|pickel|hand)/.test(m.name)) m.castShadow = G.kleinteile[stufe];
+  };
   const nimm = (datei) => {
     const liste = [];
     datei.scene.traverse((o) => { if (o.isMesh) liste.push(o); });
@@ -59,6 +66,8 @@ export async function ladeMara(kleid) {
       m.frustumCulled = false; m.receiveShadow = true; m.castShadow = WIRFT_SCHATTEN.test(m.name);
       if (m.name.startsWith('auge') || m.name === 'zaehne') m.receiveShadow = false; // Schattenkanten auf Augapfel und Zähnen sehen unruhig aus
       if (m.name === 'wimpern') m.renderOrder = 2;
+      if (/^(fell|straehnen|haar)/.test(m.name)) mischeStraehnen(m.geometry);
+      stelleEin(m);
       if (/^(fell|straehnen|haar)/.test(m.name)) m.renderOrder = 1; // Haare zuletzt: was hinter Gesicht und Jacke liegt, wird nicht berechnet
       objekt.add(m);
     }
@@ -92,6 +101,9 @@ export async function ladeMara(kleid) {
       netze.get('haut').castShadow = k.haare === 'offen'; // unter der Kapuze unnötig
       schal.netz.visible = k.schal;
     },
+
+    /** 0 = Niedrig, 1 = Mittel, 2 = Hoch */
+    grafik(neu) { stufe = neu; for (const m of [...netze.values(), ...[...geladen.values()].flat()]) stelleEin(m); },
 
     neuAnfang() {
       bewegung.neuAnfang(); objekt.updateWorldMatrix(true, true);

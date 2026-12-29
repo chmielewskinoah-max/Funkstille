@@ -7,9 +7,23 @@
 //    min / max  = kleinster und größter Wert am Schieberegler
 //    schritt    = wie fein der Regler springt
 //    wert: true / false = Schalter an / aus
+//    stufen     = Auswahl aus festen Stufen, wert 0 ist die erste
+//    wertHandy  = eigener Standardwert für Handys
 // ============================================================
 
 export const EINSTELLUNGEN = {
+
+  // ---------- Grafik (was die Stufen genau bewirken, steht in src/grafik.js) ----------
+  grafikMara: { gruppe: 'Grafik', name: 'Mara', wert: 2, wertHandy: 1, stufen: ['Niedrig', 'Mittel', 'Hoch'],
+    hilfe: 'Haare, Pelz und Schatten. Das Gesicht bleibt immer gleich.' },
+  grafikLandschaft: { gruppe: 'Grafik', name: 'Landschaft', wert: 2, wertHandy: 1, stufen: ['Niedrig', 'Mittel', 'Hoch'],
+    hilfe: 'Schneetreiben, Schatten, ferne Berge und feine Details an Fels und Eis.' },
+  schatten: { gruppe: 'Grafik', name: 'Schatten', wert: true,
+    hilfe: 'Ausschalten spart Leistung.' },
+  aufloesung: { gruppe: 'Grafik', name: 'Bildschärfe', wert: 1.5, min: 0.75, max: 2, schritt: 0.25,
+    hilfe: 'Höher ist schärfer, kostet aber Leistung.' },
+  autoAufloesung: { gruppe: 'Grafik', name: 'Schärfe automatisch senken', wert: true,
+    hilfe: 'Macht das Bild etwas weicher, wenn es ruckelt.' },
 
   // ---------- Wetter ----------
   sturmstaerke: { gruppe: 'Wetter', name: 'Sturmstärke', wert: 0.55, min: 0, max: 1, schritt: 0.05,
@@ -44,10 +58,4 @@ export const EINSTELLUNGEN = {
   // ---------- Technik ----------
   fpsAnzeige: { gruppe: 'Technik', name: 'FPS anzeigen', wert: true,
     hilfe: 'Bilder pro Sekunde oben links.' },
-  schatten: { gruppe: 'Technik', name: 'Schatten', wert: true,
-    hilfe: 'Ausschalten spart Leistung.' },
-  aufloesung: { gruppe: 'Technik', name: 'Bildschärfe', wert: 1.5, min: 0.75, max: 2, schritt: 0.25,
-    hilfe: 'Höher ist schärfer, kostet aber Leistung.' },
-  autoAufloesung: { gruppe: 'Technik', name: 'Schärfe automatisch senken', wert: true,
-    hilfe: 'Macht das Bild etwas weicher, wenn es ruckelt.' },
 };

@@ -17,6 +17,7 @@ import { Eingabe } from './eingabe.js';
 import { Menue } from './anzeige/menue.js';
 import { Betrachter } from './anzeige/betrachter.js';
 import { Leistung } from './anzeige/leistung.js';
+import { GRAFIK_MARA, GRAFIK_LANDSCHAFT, schattenGroesse, bergeGrob } from './grafik.js';
 import { starteApp, inSafariStattApp } from './app.js';
 import { VERSION, NUMMER, NEUES } from './version.js';
 
@@ -33,7 +34,8 @@ const weg = new Weg(LEVEL1);
 const boden = new Boden(weg, LEVEL1, sonnenRichtung);
 const luft = new Atmosphaere(szene);
 const wetter = new Wetter(szene);
-szene.add(erstelleKulisse(), erstelleGelaende(boden, weg, LEVEL1));
+const kulisse = erstelleKulisse();
+szene.add(kulisse, erstelleGelaende(boden, weg, LEVEL1));
 const spuren = new Spuren(szene);
 const mara = await ladeMara(LEVEL1.kleidung);
 szene.add(mara.objekt, mara.schal);
@@ -103,6 +105,16 @@ function groesse() {
 const leistung = new Leistung($('fps'), groesse);
 new ResizeObserver(groesse).observe($('bild'));
 beiAenderung((k) => { if (!k || k === 'aufloesung' || k === 'autoAufloesung') groesse(); });
+
+function grafik() {
+  const m = werte.grafikMara, l = werte.grafikLandschaft, L = GRAFIK_LANDSCHAFT;
+  mara.grafik(m); schattenGroesse(betrachter.haupt, GRAFIK_MARA.studioSchatten[m]);
+  wetter.grafik(L.flocken[l], L.schwaden[l]); schattenGroesse(luft.sonne, L.schatten[l]); U.uFeinBis.value = L.feinBis[l];
+  bergeGrob(kulisse, L.grobeBerge[l]);
+  leistung.neueAnsicht(); leistung.stelle(1); // wieder mit voller Schärfe anfangen
+}
+beiAenderung((k) => { if (!k || k.startsWith('grafik')) grafik(); });
+grafik();
 
 // ---------- Schleife ----------
 const zustand = { modus: 'geht', tempo: 0, blick: 0, wind: wetter.wind, boden: hoeheBei };
@@ -182,4 +194,4 @@ const app = starteApp({
 $('updateknopf').addEventListener('click', async () => (await app)?.knopf());
 
 // Für automatische Tests
-window.spiel = { steuerung, kamera, wetter, weg, boden, werte, eingabe, menue, bild, leistung, szene, schritt, mara, betrachter, get lage() { return lage; } };
+window.spiel = { steuerung, kamera, wetter, luft, weg, boden, werte, eingabe, menue, bild, leistung, szene, schritt, mara, betrachter, get lage() { return lage; } };

@@ -10,6 +10,7 @@ Nach jedem Schritt wird auf dem iPad getestet. Erst danach kommt der nächste.
 | 1c | Kamera rundherum drehbar, Bild bis zum unteren Rand, Hängegletscher und gefrorene Wasserfälle am Übergang, neuer Berghang mit Gletscher gegenüber | fertig |
 | 2 | Mara: Gesicht und Figur nach deinen Bildern, zwei Outfits, neuer Gang, Ansicht „Mara ansehen“ | fertig |
 | 2b | Maras Gesicht direkt nach den Bildern, freundlicher Blick, Brauen, Lippen mit sichtbaren Schneidezähnen, offenes Haar, lockerer Schlauchschal, neue Skibrille | fertig, wartet auf deinen Test |
+| 2c | Grafikstufen (Niedrig, Mittel, Hoch) für Mara und Landschaft, Werte in `src/grafik.js` | fertig, wartet auf deinen Test |
 | 3 | Funkspruch mit Untertiteln, Windböen, dichterer Sturm, Windgeräusche | offen |
 | 4 | Balancierstelle über dem Abgrund | offen |
 | 5 | Kletterstelle mit Eispickel | offen |

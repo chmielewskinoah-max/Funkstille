@@ -48,7 +48,18 @@ export class Menue {
     this.zeige();
   }
 
+  /** Auswahl aus festen Stufen: nebeneinander liegende Knöpfe */
+  stufen(k, e) {
+    const z = el('div', 'zeile'), text = el('span', 'text'), wahl = el('div', 'stufen');
+    text.append(el('b', '', e.name), el('small', '', e.hilfe));
+    wahl.id = `wert-${k}`; wahl.setAttribute('role', 'group'); wahl.setAttribute('aria-label', `${e.gruppe}: ${e.name}`);
+    wahl.append(...e.stufen.map((name, i) => { const b = el('button', '', name); b.type = 'button'; b.addEventListener('click', () => setze(k, i)); return b; }));
+    z.append(text, wahl); this.zeiger[k] = { feld: wahl, e };
+    return z;
+  }
+
   zeile(k, e) {
+    if (e.stufen) return this.stufen(k, e);
     const z = el('label', 'zeile'), text = el('span', 'text');
     text.append(el('b', '', e.name), el('small', '', e.hilfe));
     const feld = el('input'); feld.id = `wert-${k}`;
@@ -69,7 +80,8 @@ export class Menue {
   zeige() {
     for (const k in this.zeiger) {
       const { feld, zahl, e } = this.zeiger[k];
-      if (typeof e.wert === 'boolean') feld.checked = werte[k];
+      if (e.stufen) [...feld.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === werte[k])));
+      else if (typeof e.wert === 'boolean') feld.checked = werte[k];
       else {
         feld.value = werte[k];
         feld.style.setProperty('--voll', `${(werte[k] - e.min) / (e.max - e.min) * 100}%`);

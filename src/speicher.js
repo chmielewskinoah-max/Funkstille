@@ -8,14 +8,18 @@ const SCHLUESSEL = 'funkstille.einstellungen';
 export const werte = {};
 const zuhoerer = [];
 
+const handy = Math.min(screen.width, screen.height) < 600;
+const standardwert = (k) => (handy ? EINSTELLUNGEN[k].wertHandy : undefined) ?? EINSTELLUNGEN[k].wert;
+
 function standard() {
-  for (const k in EINSTELLUNGEN) werte[k] = EINSTELLUNGEN[k].wert;
+  for (const k in EINSTELLUNGEN) werte[k] = standardwert(k);
 }
 
 function gueltig(k, v) {
   const e = EINSTELLUNGEN[k];
   if (!e) return false;
   if (typeof e.wert === 'boolean') return typeof v === 'boolean';
+  if (e.stufen) return Number.isInteger(v) && v >= 0 && v < e.stufen.length;
   return Number.isFinite(v) && v >= e.min && v <= e.max;
 }
 
@@ -28,7 +32,7 @@ try {
 function sichern() {
   // Nur merken, was vom Standard abweicht. So wirken neue Standardwerte aus der Datei weiter.
   const anders = {};
-  for (const k in werte) if (werte[k] !== EINSTELLUNGEN[k].wert) anders[k] = werte[k];
+  for (const k in werte) if (werte[k] !== standardwert(k)) anders[k] = werte[k];
   try { localStorage.setItem(SCHLUESSEL, JSON.stringify(anders)); } catch { /* egal */ }
 }
 

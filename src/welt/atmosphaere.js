@@ -34,6 +34,7 @@ export const U = {
   uFelsmuster: { value: null },
   uDrift: { value: new THREE.Vector2() },
   uWindRichtung: { value: new THREE.Vector2(1, 0) },
+  uFeinBis: { value: 1e6 },    // Grafikstufe: so weit weg haben Fels und Eis feine Körnung
   uFigurSonne: { value: 1 },
   uFigurStaub: { value: 1 },   // Schnee auf Maras Kleidung: 0 = keiner
   uHoehen: { value: null }, uHoehenFeld: { value: new THREE.Vector4() }, // Schneehöhe am Weg, für den Fuß der Felsen
@@ -41,7 +42,7 @@ export const U = {
 
 /** Gemeinsamer Baustein: Farbe der Luft in eine Richtung + Nebel */
 export const LUFT = /* glsl */`
-  uniform float uZeit, uSicht, uSonnenKraft, uSturm, uWolkenHoehe;
+  uniform float uFeinBis, uZeit, uSicht, uSonnenKraft, uSturm, uWolkenHoehe;
   uniform vec3 uHorizont, uZenit, uTiefe, uSonnenFarbe, uSonne;
   uniform vec2 uDrift;
   uniform sampler2D uRauschen, uFelsmuster;
@@ -117,8 +118,9 @@ const SCHNEE = /* glsl */`
   vec2 quer = vec2(-uWindRichtung.y, uWindRichtung.x);
   vec2 uvT = vec2(dot(vWeltOrt.xz, uWindRichtung) * 0.045, dot(vWeltOrt.xz, quer) * 0.30) - vec2(dot(uDrift, uWindRichtung) * 0.055, 0.0);
   float treiben = smoothstep(0.62, 0.95, texture2D(uRauschen, uvT).a) * uSturm * smoothstep(60.0, 8.0, vViewPosition.z) * nW.y;
-  vec4 korn = vec4(0.5, 0.5, 1.0, 0.5);
-  if (fels > 0.0) korn = seit > 0.5 ? textureGrad(uFelsmuster, wB * 4.3, wBx * 4.3, wBy * 4.3) : textureGrad(uFelsmuster, wA * 4.3, wAx * 4.3, wAy * 4.3);
+  const vec4 GLATT = vec4(0.5, 0.5, 1.0, 0.5);
+  vec4 korn = GLATT; float nahFein = 1.0 - smoothstep(uFeinBis * 0.6, uFeinBis + 0.001, vViewPosition.z);
+  if (fels * nahFein > 0.0) korn = mix(GLATT, seit > 0.5 ? textureGrad(uFelsmuster, wB * 4.3, wBx * 4.3, wBy * 4.3) : textureGrad(uFelsmuster, wA * 4.3, wAx * 4.3, wAy * 4.3), nahFein);
   // Warmes Braungrau; vorstehende Stücke heller, Risse dunkel, in Vertiefungen etwas Reif
   float ton = clamp(bruch.a * 0.50 + korn.a * 0.30 + (grob.a - 0.5) * 0.55 + (fein.a - 0.5) * 0.70 + 0.05, 0.0, 1.0);
   vec3 felsF = mix(vec3(0.088, 0.086, 0.087), vec3(0.300, 0.268, 0.234), ton);
@@ -128,7 +130,7 @@ const SCHNEE = /* glsl */`
     // Eis: außen hell und verschneit, in den Spalten tiefblau, dazu schräge Jahresschichten
     float tief = 1.0 - vLicht.y;
     float jahr = texture2D(uRauschen, vec2(vWeltOrt.y * 0.75 + dot(vWeltOrt.xz, vec2(0.16, -0.11)) + grob.a * 0.7, dot(vWeltOrt.xz, vec2(0.05, 0.04))) * uMass * 2.4).a;
-    if (steil > 0.0) korn = seit > 0.5 ? textureGrad(uFelsmuster, wB * 5.1, wBx * 5.1, wBy * 5.1) : textureGrad(uFelsmuster, wA * 5.1, wAx * 5.1, wAy * 5.1);
+    if (steil * nahFein > 0.0) korn = mix(GLATT, seit > 0.5 ? textureGrad(uFelsmuster, wB * 5.1, wBx * 5.1, wBy * 5.1) : textureGrad(uFelsmuster, wA * 5.1, wAx * 5.1, wAy * 5.1), nahFein);
     float reif = smoothstep(0.45, 0.75, grob.b * 0.55 + fein.a * 0.30 + (1.0 - korn.a) * 0.25 + max(nW.y, 0.0) * 0.4); // angewehter Reif
     vec3 eisF = mix(vec3(0.70, 0.82, 0.88), vec3(0.24, 0.50, 0.64), clamp(0.30 + tief * 1.0 + smoothstep(0.40, 0.62, jahr) * 0.40 - 0.2 + (0.5 - bruch.a) * 0.70 + (0.5 - korn.a) * 0.35, 0.0, 1.0));
     eisF = mix(eisF, vec3(0.05, 0.22, 0.36), smoothstep(0.45, 0.92, tief) * 0.85);
