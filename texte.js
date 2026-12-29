@@ -12,6 +12,8 @@ export const TEXTE = {
 
   bedienungTouch: 'Links wischen: gehen. Rechts wischen: umschauen.',
   bedienungController: 'Linker Stick: gehen. Rechter Stick: umschauen. Menü-Taste: Einstellungen.',
+  alsApp: 'Als App spielen: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.',
+  neueVersion: 'Neue Version wird geladen …',
   querformat: 'Dreh dein iPad ins Querformat, dann siehst du mehr.',
 
   menue: 'Einstellungen',

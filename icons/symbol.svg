@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="himmel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f5165"/><stop offset=".62" stop-color="#a9b8c6"/><stop offset="1" stop-color="#d5dee6"/></linearGradient>
+    <radialGradient id="schein" cx="352" cy="140" r="230" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffe2bd" stop-opacity=".95"/><stop offset=".35" stop-color="#f3cda2" stop-opacity=".45"/><stop offset="1" stop-color="#f3cda2" stop-opacity="0"/></radialGradient>
+    <linearGradient id="berg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d5f73"/><stop offset="1" stop-color="#a3b3c2"/></linearGradient>
+    <linearGradient id="licht" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6f9fb"/><stop offset="1" stop-color="#cfdbe6"/></linearGradient>
+    <linearGradient id="schatten" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d87a3"/><stop offset="1" stop-color="#3c5269"/></linearGradient>
+  </defs>
+  <path fill="url(#himmel)" d="M0 0h512v512H0z"/>
+  <path fill="url(#schein)" d="M0 0h512v512H0z"/>
+  <circle cx="352" cy="140" r="30" fill="#fff3e0"/>
+  <path fill="url(#berg)" d="M-10 400 60 292l44-34 66-108 34-22 34-62 40 74 30 26 38 82 48 40 54 70 84 60v90H-10z"/>
+  <path fill="#e6edf3" d="m238 66 40 74-20 26 6 40-34-22-16 44-26-60-40 52 22-70 34-22zM104 258l-22 72 40-38 16 30 14-56 18-116zM346 248l48 40 54 70-52-20-22 18-18-52-30-24z" opacity=".85"/>
+  <path fill="url(#schatten)" d="M282 330 512 470v42H190z"/>
+  <path fill="url(#licht)" d="M282 330 0 484v28h330c-30-60-54-110-48-182z"/>
+  <g transform="translate(276 338)">
+    <path fill="#22292f" d="m-13-46-6 48h13l7-30 9 30h13L16-46z"/>
+    <path fill="#b57a34" d="M-19-96q20-12 38 0l4 52q-22 8-46 0z"/>
+    <circle cx="0" cy="-112" r="16" fill="#a46c2c"/>
+    <rect x="-15" y="-98" width="30" height="42" rx="7" fill="#30434a"/>
+    <path fill="#c0352b" d="M8-100q26-10 46 2t42-4l-4 18q-22 10-44-2T10-86z"/>
+  </g>
+</svg>

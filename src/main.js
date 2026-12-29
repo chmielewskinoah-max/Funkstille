@@ -15,6 +15,8 @@ import { SpielKamera } from './kamera.js';
 import { Eingabe } from './eingabe.js';
 import { Menue } from './anzeige/menue.js';
 import { Leistung } from './anzeige/leistung.js';
+import { starteApp, inSafariStattApp } from './app.js';
+import { VERSION } from './version.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -75,13 +77,13 @@ function figurSetzen() {
   mara.objekt.rotation.y = steuerung.blick;
 }
 function groesse() {
-  const b = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+  const b = Math.max(1, $('bild').clientWidth), h = Math.max(1, $('bild').clientHeight);
   bild.setPixelRatio(Math.min(devicePixelRatio || 1, werte.aufloesung) * leistung.faktor);
   bild.setSize(b, h, false);
   kamera.format(b, h);
 }
 const leistung = new Leistung($('fps'), groesse);
-addEventListener('resize', groesse);
+new ResizeObserver(groesse).observe($('bild'));
 beiAenderung((k) => { if (!k || k === 'aufloesung' || k === 'autoAufloesung') groesse(); });
 
 // ---------- Schleife ----------
@@ -120,7 +122,7 @@ function schleife(jetzt) {
   if (menue.offen && infoZeit > 300) {
     infoZeit = 0;
     const i = bild.info.render, dichte = bild.getPixelRatio().toFixed(2).replace('.', ',');
-    menue.setzeInfo(`${eingabe.controller ? TEXTE.controllerAn : TEXTE.controllerAus} · ${leistung.fps} FPS · Schärfe ${dichte} · ${Math.round(i.triangles / 1000)} Tsd. Dreiecke`);
+    menue.setzeInfo(`${eingabe.controller ? TEXTE.controllerAn : TEXTE.controllerAus} · ${leistung.fps} FPS · Schärfe ${dichte} · ${Math.round(i.triangles / 1000)} Tsd. Dreiecke · Version ${VERSION}`);
   }
   document.body.classList.toggle('controller', eingabe.controller);
 }
@@ -133,7 +135,12 @@ bild.compile(szene, kamera.kamera);
 zeigeLage('titel');
 $('start').disabled = false;
 $('start').textContent = TEXTE.start;
+$('alsapp').hidden = !inSafariStattApp();
 bild.setAnimationLoop(schleife);
+starteApp({
+  darfNeuLaden: () => lage === 'titel' && !menue.offen,
+  vorNeuladen: () => { $('start').disabled = true; $('start').textContent = TEXTE.neueVersion; },
+});
 
 // Für automatische Tests
 window.spiel = { steuerung, kamera, wetter, weg, werte, eingabe, menue, bild, leistung, szene, schritt, get lage() { return lage; } };

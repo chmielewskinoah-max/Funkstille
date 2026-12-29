@@ -1,7 +1,12 @@
 // Automatischer Test: spielt das Spiel in einem unsichtbaren Browser und prüft die wichtigsten Dinge.
 // Start:  node werkzeuge/test.mjs      (braucht Playwright)
 import { createRequire } from 'node:module';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { starte } from './server.mjs';
+import { baue } from './app-bauen.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = 8077;
@@ -124,8 +129,47 @@ async function teilSturz() {
   pruefe('Controller: Menü-Taste öffnet Einstellungen', pad.menue);
 }
 
+// App: offline spielen und automatisches Update, unter derselben Adresse wie auf GitHub Pages
+async function teilApp() {
+  const wurzel = fileURLToPath(new URL('..', import.meta.url));
+  pruefe('App-Dateiliste ist aktuell (sonst: node werkzeuge/app-bauen.mjs)', baue(wurzel, true).aktuell);
+
+  const kopie = mkdtempSync(join(tmpdir(), 'funkstille-')) + sep;
+  for (const d of ['index.html', 'manifest.json', 'einstellungen.js', 'texte.js', 'sw.js', 'src', 'level', 'lib', 'icons']) cpSync(join(wurzel, d), join(kopie, d), { recursive: true });
+  const srv = await starte(PORT + 1, kopie);
+  const umgebung = await browser.newContext({ viewport: { width: 240, height: 160 }, hasTouch: true });
+  try {
+    const seite = await umgebung.newPage(), adresse = `http://localhost:${PORT + 1}/Funkstille/?app`;
+    seite.on('pageerror', (e) => meldungen.push(`App: ${e.message}`));
+    const bereit = () => seite.waitForFunction(() => window.spiel, null, { timeout: 20000 });
+    await seite.goto(adresse); await bereit();
+    await seite.evaluate(() => caches.open('fremdes-spiel').then((c) => c.put('/x', new Response('x'))));
+    await seite.evaluate(() => navigator.serviceWorker.ready);
+
+    await umgebung.setOffline(true); srv.closeAllConnections?.();
+    await seite.reload(); await bereit();
+    pruefe('App startet ohne Internet', await seite.evaluate(() => spiel.lage) === 'titel');
+    await umgebung.setOffline(false);
+
+    // Neue Version hochladen: im laufenden Spiel nichts tun, beim nächsten Öffnen wechseln
+    const text = join(kopie, 'texte.js');
+    writeFileSync(text, readFileSync(text, 'utf8').replace("titel: 'Funkstille'", "titel: 'Neu'")); baue(kopie);
+    await seite.evaluate(() => { document.getElementById('start').click(); window.nochDa = true; });
+    await seite.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
+    await seite.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).waiting, null, { timeout: 20000 });
+    pruefe('Update unterbricht das laufende Spiel nicht', await seite.evaluate(() => window.nochDa === true && spiel.lage === 'spiel'));
+    await seite.reload();
+    await seite.waitForFunction(() => window.spiel && document.title === 'Neu', null, { timeout: 25000 });
+    pruefe('Neue Version kommt beim nächsten Öffnen von selbst', true);
+    const speicher = await seite.evaluate(() => caches.keys());
+    pruefe('Alte Version aufgeräumt, andere Spiele unberührt', speicher.length === 2 && speicher.includes('fremdes-spiel'), speicher.join(', '));
+  } catch (e) { pruefe('App-Test lief durch', false, e.message); }
+  await umgebung.close(); srv.close(); srv.closeAllConnections?.();
+  rmSync(kopie, { recursive: true, force: true });
+}
+
 try {
-  await Promise.all([teilBeruehrung(), teilWeg(), teilSturz()]);
+  await Promise.all([teilBeruehrung(), teilWeg(), teilSturz(), teilApp()]);
   pruefe('Keine Fehlermeldungen', meldungen.length === 0, meldungen.join(' | ').slice(0, 600));
 } catch (e) { pruefe('Test lief durch', false, e.message); }
 

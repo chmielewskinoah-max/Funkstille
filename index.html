@@ -6,6 +6,13 @@
 <meta name="claude:search" content="Ein lineares 3D-Kletterspiel in einem Schneesturm am Hochgebirge, gespielt auf Deutsch in der Third-Person-Ansicht. Man geht mit Touch-Joystick oder Controller über einen schmalen Schneegrat. Mit FPS-Anzeige und Einstellungsmenü für Wetter, Licht, Kamera und Lauftempo. Bergsteiger-Spiel, Survival-Abenteuer, Three.js.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#5c6c7e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Funkstille">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <style>
 @font-face { font-family: Barlow; font-weight: 400; font-display: swap; src: url(lib/schrift/barlow-latin-400-normal.woff2) format('woff2'); }
 @font-face { font-family: Barlow; font-weight: 500; font-display: swap; src: url(lib/schrift/barlow-latin-500-normal.woff2) format('woff2'); }
@@ -99,6 +106,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
   <p data-text="untertitel">Level 1 – Der Grat</p>
   <button id="start" class="haupt" type="button" disabled>Der Berg wird aufgebaut …</button>
   <p class="klein" data-text="bedienungTouch">Links wischen: gehen. Rechts wischen: umschauen.</p>
+  <p id="alsapp" class="klein" data-text="alsApp" hidden></p>
 </div>
 
 <div id="ende" class="tafel" hidden>

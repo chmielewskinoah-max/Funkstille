@@ -1,9 +1,18 @@
 # Funkstille
 
 Ein lineares 3D-Kletterspiel für den Browser, gemacht für das iPad Pro im Querformat.
-**Spielen:** https://claude.ai/artifact/JAwggU1AA2mdjWfXjYWDUi (nur für dich sichtbar, solange du es nicht teilst)
+**Spielen:** https://chmielewskinoah-max.github.io/Funkstille/
 
 Story: [STORY.md](STORY.md) · Plan und Stand: [PLAN.md](PLAN.md)
+
+## Als App auf dem iPad
+
+1. Den Link oben in **Safari** öffnen.
+2. Auf **Teilen** tippen, dann **Zum Home-Bildschirm**.
+3. Das Spiel über das neue Symbol starten. Nach dem ersten Laden läuft es auch ohne Internet.
+
+Updates kommen von selbst: Das Spiel lädt neue Versionen im Hintergrund und wechselt nur auf dem Titelbild,
+nie mitten im Spiel. Welche Version läuft, steht oben im Einstellungsmenü.
 
 ## Was möchtest du ändern?
 
@@ -36,8 +45,14 @@ ohne Steuerung, Kamera oder Weg anzufassen.
 `node werkzeuge/server.mjs`, dann http://localhost:8080 öffnen.
 Automatischer Test: `node werkzeuge/test.mjs` (braucht Playwright).
 
+## Neue Version hochladen
+
+1. `node werkzeuge/app-bauen.mjs` ausführen. Ohne diesen Befehl bekommen installierte Apps die Änderung nicht.
+2. `node werkzeuge/test.mjs` ausführen.
+3. In den Zweig `main` hochladen. GitHub Pages stellt die Version danach online.
+
 ## Lizenzen
 
 - **Three.js** (3D-Technik): MIT-Lizenz, siehe `lib/THREE-LIZENZ.txt`
 - **Barlow** und **Barlow Condensed** (Schrift): SIL Open Font License, siehe `lib/schrift/LIZENZ.txt`
-- Landschaft, Figur, Schnee und Muster berechnet das Spiel selbst. Es sind keine fremden Bilder oder Modelle enthalten.
+- Landschaft, Figur, Schnee und Muster berechnet das Spiel selbst, das App-Symbol ist selbst gezeichnet. Es sind keine fremden Bilder oder Modelle enthalten.
