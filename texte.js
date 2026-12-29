@@ -16,6 +16,12 @@ export const TEXTE = {
   neueVersion: 'Neue Version wird geladen …',
   querformat: 'Dreh dein iPad ins Querformat, dann siehst du mehr.',
 
+  mara: 'Mara ansehen',
+  maraGanz: 'Ganz',
+  maraGesicht: 'Gesicht',
+  maraZu: 'Zurück',
+  maraBedienung: 'Ziehen: drehen. Zwei Finger: näher heran und verschieben.',
+
   menue: 'Einstellungen',
   weiter: 'Weiterspielen',
   vomAnfang: 'Von vorn beginnen',

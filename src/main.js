@@ -10,11 +10,12 @@ import { Wetter } from './welt/wetter.js';
 import { Spuren } from './welt/spuren.js';
 import { erstelleGelaende } from './welt/gelaende.js';
 import { erstelleKulisse } from './welt/kulisse.js';
-import { erstelleMara } from './figur/mara-modell.js';
+import { ladeMara } from './figur/mara.js';
 import { Steuerung } from './figur/steuerung.js';
 import { SpielKamera } from './kamera.js';
 import { Eingabe } from './eingabe.js';
 import { Menue } from './anzeige/menue.js';
+import { Betrachter } from './anzeige/betrachter.js';
 import { Leistung } from './anzeige/leistung.js';
 import { starteApp, inSafariStattApp } from './app.js';
 import { VERSION } from './version.js';
@@ -34,7 +35,7 @@ const luft = new Atmosphaere(szene);
 const wetter = new Wetter(szene);
 szene.add(erstelleKulisse(), erstelleGelaende(boden, weg, LEVEL1));
 const spuren = new Spuren(szene);
-const mara = erstelleMara();
+const mara = await ladeMara(LEVEL1.kleidung);
 szene.add(mara.objekt, mara.schal);
 const steuerung = new Steuerung(weg, boden);
 const kamera = new SpielKamera(weg, boden);
@@ -61,9 +62,15 @@ const menue = new Menue($('menue'), {
   beiOeffnen: () => document.body.classList.add('menue-offen'),
   beiSchliessen: () => { document.body.classList.remove('menue-offen'); eingabe.loslassen(); zuletzt = 0; },
   beiNeubeginn: vonVorn,
+  beiMara: () => betrachter.oeffne(),
 });
-eingabe.beiMenue = () => menue.umschalten();
-eingabe.beiBestaetigen = () => { if (menue.offen) return; if (lage === 'titel') losgehen(); else if (lage === 'ende') vonVorn(); };
+const betrachter = new Betrachter(bild, $('betrachter'), mara, {
+  beiOeffnen: () => document.body.classList.add('mara-ansehen'),
+  beiSchliessen: () => { document.body.classList.remove('mara-ansehen'); eingabe.loslassen(); zuletzt = 0; nachNeustart(); },
+});
+$('maraknopf').addEventListener('click', () => betrachter.oeffne());
+eingabe.beiMenue = () => (betrachter.offen ? betrachter.schliesse() : menue.umschalten());
+eingabe.beiBestaetigen = () => { if (menue.offen || betrachter.offen) return; if (lage === 'titel') losgehen(); else if (lage === 'ende') vonVorn(); };
 $('menueknopf').addEventListener('click', () => menue.umschalten());
 $('start').addEventListener('click', losgehen);
 $('nochmal').addEventListener('click', vonVorn);
@@ -91,7 +98,7 @@ function groesse() {
   const b = Math.max(1, $('bild').clientWidth), h = Math.max(1, $('bild').clientHeight);
   bild.setPixelRatio(Math.min(devicePixelRatio || 1, werte.aufloesung) * leistung.faktor);
   bild.setSize(b, h, false);
-  kamera.format(b, h);
+  kamera.format(b, h); betrachter.format(b, h);
 }
 const leistung = new Leistung($('fps'), groesse);
 new ResizeObserver(groesse).observe($('bild'));
@@ -127,7 +134,9 @@ function schleife(jetzt) {
   const ms = zuletzt ? jetzt - zuletzt : 16.7;
   zuletzt = jetzt;
   if (ms < 1500) leistung.bild(ms); else leistung.pause();
-  schritt(Math.min(ms / 1000, 0.05));
+  const dt = Math.min(ms / 1000, 0.05);
+  if (betrachter.offen) { eingabe.aktualisiere(dt); betrachter.aktualisiere(dt); betrachter.zeichne(); return; }
+  schritt(dt);
   bild.render(szene, kamera.kamera);
 
   infoZeit += ms;
@@ -148,12 +157,13 @@ bild.compile(szene, kamera.kamera);
 zeigeLage('titel');
 $('start').disabled = false;
 $('start').textContent = TEXTE.start;
+$('maraknopf').hidden = false;
 $('alsapp').hidden = !inSafariStattApp();
 bild.setAnimationLoop(schleife);
 starteApp({
-  darfNeuLaden: () => lage === 'titel' && !menue.offen,
+  darfNeuLaden: () => lage === 'titel' && !menue.offen && !betrachter.offen,
   vorNeuladen: () => { $('start').disabled = true; $('start').textContent = TEXTE.neueVersion; },
 });
 
 // Für automatische Tests
-window.spiel = { steuerung, kamera, wetter, weg, boden, werte, eingabe, menue, bild, leistung, szene, schritt, get lage() { return lage; } };
+window.spiel = { steuerung, kamera, wetter, weg, boden, werte, eingabe, menue, bild, leistung, szene, schritt, mara, betrachter, get lage() { return lage; } };

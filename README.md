@@ -21,8 +21,14 @@ nie mitten im Spiel. Welche Version läuft, steht oben im Einstellungsmenü.
 | Sturm, Licht, Kameraabstand, Lauftempo | `einstellungen.js` (oder im Spiel über den Knopf oben rechts) |
 | Alle Texte im Spiel | `texte.js` |
 | Verlauf des Weges, Wände und Abgründe daneben, große Felsen, Eis an den Wänden, Zelt, Speicherpunkte, Kamerafahrten | `level/level1.js` |
-| Maras Aussehen und Animation | `src/figur/mara-modell.js` |
-| Wie sich Mara bewegt und abstürzt | `src/figur/steuerung.js` |
+| Welche Kleidung Mara im Level trägt | `level/level1.js`, Zeile `kleidung` |
+| Liste der Kleidungsstücke, Haare unter der Mütze, Schal | `src/figur/kleidung.js` |
+| Wie Mara geht, steht, atmet und sich gegen den Wind lehnt | `src/figur/bewegung.js` (Zahlen ganz oben) |
+| Farben von Augen, Haaren und Fell, Glanz von Haut und Stoff | `src/figur/stoffe.js` |
+| Der rote Schal | `src/figur/schal.js` |
+| Maras Form: Gesicht, Körper, Schnitt der Kleidung | `werkzeuge/figur/`, siehe `LIESMICH.md` dort |
+| Ansicht „Mara ansehen“ | `src/anzeige/betrachter.js` |
+| Lauftempo, Kanten, Absturz und Neustart | `src/figur/steuerung.js` |
 | Kamera | `src/kamera.js` |
 | Himmel, Sonne, Nebel, Farbstimmung | `src/welt/atmosphaere.js` |
 | Wind und Schneeflocken | `src/welt/wetter.js` |
@@ -31,7 +37,7 @@ nie mitten im Spiel. Welche Version läuft, steht oben im Einstellungsmenü.
 | Form des Berghangs (Schneewehen, Felsstufen, kleine Brocken) | `src/boden.js` |
 | Aussehen von Hang, Felsen und Zelt | `src/welt/gelaende.js` |
 
-Jeder Teil steht für sich. Man kann zum Beispiel Mara gegen ein richtiges 3D-Modell tauschen,
+Jeder Teil steht für sich. Man kann Mara zum Beispiel neue Kleidung geben,
 ohne Steuerung, Kamera oder Weg anzufassen.
 
 ## Steuerung
@@ -55,6 +61,7 @@ Automatischer Test: `node werkzeuge/test.mjs` (braucht Playwright).
 
 ## Lizenzen
 
-- **Three.js** (3D-Technik): MIT-Lizenz, siehe `lib/THREE-LIZENZ.txt`
+- **Three.js** (3D-Technik, auch der `GLTFLoader`): MIT-Lizenz, siehe `lib/THREE-LIZENZ.txt`
 - **Barlow** und **Barlow Condensed** (Schrift): SIL Open Font License, siehe `lib/schrift/LIZENZ.txt`
-- Landschaft, Figur, Schnee und Muster berechnet das Spiel selbst, das App-Symbol ist selbst gezeichnet. Es sind keine fremden Bilder oder Modelle enthalten.
+- **Mara**: Der Grundkörper kommt von **MakeHuman** und ist gemeinfrei (CC0), siehe `figur/LIZENZ-MakeHuman.txt`. Gesicht, Haare, Kleidung und Ausrüstung sind für dieses Spiel gebaut.
+- Landschaft, Schnee und Muster berechnet das Spiel selbst, das App-Symbol ist selbst gezeichnet.

@@ -20,6 +20,7 @@
 
 export const LEVEL1 = {
   name: 'Der Grat',
+  kleidung: 'berg',   // was Mara trägt, siehe src/figur/kleidung.js
 
   punkte: [
     // Hinter dem Start: die Rinne, durch die Mara heraufgekommen ist

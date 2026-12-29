@@ -6,16 +6,26 @@ import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { starte } from './server.mjs';
-import { baue } from './app-bauen.mjs';
+import { baue, OBEN, ORDNER } from './app-bauen.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = 8077;
 const server = await starte(PORT);
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const meldungen = [];
+// Ohne Grafikkarte dauert ein Bild sehr lange. Die Regeln laufen in jedem Bild, gezeichnet wird hier nur jedes 12. Mal.
+const seltenZeichnen = () => {
+  let spiel;
+  Object.defineProperty(window, 'spiel', { configurable: true, get: () => spiel, set(v) {
+    spiel = v; let n = 0; const zeichne = v.bild.render.bind(v.bild);
+    v.bild.setPixelRatio(0.25); v.bild.render = (...a) => { if (n++ % 12 === 0) zeichne(...a); };
+  } });
+};
 async function neueSeite() {
-  const seite = await (await browser.newContext({ viewport: { width: 480, height: 320 }, hasTouch: true })).newPage();
+  const umgebung = await browser.newContext({ viewport: { width: 480, height: 320 }, hasTouch: true }); await umgebung.addInitScript(seltenZeichnen);
+  const seite = await umgebung.newPage();
   seite.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/ReadPixels/.test(m.text())) meldungen.push(m.text()); });
+  seite.on('response', (a) => { if (a.status() === 404) meldungen.push(`fehlt: ${a.url()}`); });
   seite.on('pageerror', (e) => meldungen.push(e.message));
   await seite.goto(`http://localhost:${PORT}/`);
   await seite.waitForFunction(() => window.spiel, null, { timeout: 30000 });
@@ -199,14 +209,46 @@ async function teilSturz() {
 }
 
 // App: offline spielen und automatisches Update, unter derselben Adresse wie auf GitHub Pages
+async function teilMara() {
+  const seite = await neueSeite();
+  await seite.evaluate(() => spiel.bild.setAnimationLoop(null));
+  const sichtbar = () => seite.evaluate(() => { const l = []; spiel.mara.objekt.traverse((o) => { if (o.isMesh && o.visible) l.push(o.name); }); return l; });
+  const warte = () => seite.waitForFunction(() => !spiel.betrachter.beschaeftigt, null, { timeout: 20000 });
+  const imSpiel = await sichtbar();
+  pruefe('Im Spiel trägt Mara die Bergausrüstung', imSpiel.includes('kleid_berg') && imSpiel.includes('haut') && !imSpiel.includes('zopf') && !imSpiel.includes('koerper'));
+  await seite.click('#maraknopf'); await warte();
+  await seite.getByRole('button', { name: 'Leichte Kleidung' }).click(); await warte();
+  const leicht = await sichtbar();
+  pruefe('„Mara ansehen“ wechselt die Kleidung', ['kleid_top', 'kleid_hose', 'koerper', 'zopf'].every((n) => leicht.includes(n)) && !leicht.includes('kleid_berg') && !leicht.includes('kleid_pack'));
+  const fehltAn = await seite.evaluate(() => { spiel.betrachter.aktualisiere(1 / 60); spiel.betrachter.zeichne(); const { x, y, z } = spiel.mara.knochen.kopf.getWorldPosition(spiel.kamera.kamera.position.clone()); return ![x, y, z].every(Number.isFinite) || y < 1.4 || y > 1.7; });
+  pruefe('Mara steht aufrecht in der Ansicht', !fehltAn);
+  await seite.getByRole('button', { name: 'Zurück' }).click(); await seite.waitForFunction(() => !spiel.betrachter.offen);
+  const danach = await seite.evaluate(() => ({ szene: spiel.mara.objekt.parent === spiel.szene, titel: spiel.lage }));
+  pruefe('Danach ist sie wieder im Schnee, mit Bergausrüstung', danach.szene && danach.titel === 'titel' && (await sichtbar()).join() === imSpiel.join());
+
+  // Die Füße dürfen beim Gehen weder schweben noch rutschen
+  const fuss = await seite.evaluate(() => {
+    const { mara: m } = spiel, V = spiel.kamera.kamera.position.constructor, z = { modus: 'geht', tempo: 1.6, blick: 0, wind: { staerke: 0, tempo: 0, richtung: new V(1, 0, 0) }, boden: () => 0 }, dt = 1 / 60;
+    m.objekt.position.set(0, 0, 0); m.objekt.rotation.y = 0; let rutscht = 0, tief = 1, hoch = 0, vorher = null; const p = new V();
+    for (let i = 0; i < 300; i++) {
+      m.objekt.position.z += z.tempo * dt; m.aktualisiere(dt, z); m.objekt.updateWorldMatrix(true, true); m.knochen.zehenL.getWorldPosition(p);
+      const phase = m.bewegung.phase; tief = Math.min(tief, p.y); hoch = Math.max(hoch, p.y);
+      if (i > 120 && phase > 0.12 && phase < 0.5 && vorher && phase > vorher.phase) rutscht = Math.max(rutscht, Math.abs(p.z - vorher.z) / dt);
+      vorher = { z: p.z, phase };
+    }
+    return { rutscht, tief, hoch };
+  });
+  pruefe('Füße rutschen beim Auftreten nicht', fuss.rutscht < 0.35 && fuss.tief > -0.02 && fuss.hoch < 0.35, `${fuss.rutscht.toFixed(2)} m/s, Höhe ${fuss.tief.toFixed(2)} bis ${fuss.hoch.toFixed(2)} m`);
+}
+
 async function teilApp() {
   const wurzel = fileURLToPath(new URL('..', import.meta.url));
   pruefe('App-Dateiliste ist aktuell (sonst: node werkzeuge/app-bauen.mjs)', baue(wurzel, true).aktuell);
 
   const kopie = mkdtempSync(join(tmpdir(), 'funkstille-')) + sep;
-  for (const d of ['index.html', 'manifest.json', 'einstellungen.js', 'texte.js', 'sw.js', 'src', 'level', 'lib', 'icons']) cpSync(join(wurzel, d), join(kopie, d), { recursive: true });
+  for (const d of ['sw.js', ...OBEN, ...ORDNER]) cpSync(join(wurzel, d), join(kopie, d), { recursive: true });
   const srv = await starte(PORT + 1, kopie);
-  const umgebung = await browser.newContext({ viewport: { width: 240, height: 160 }, hasTouch: true });
+  const umgebung = await browser.newContext({ viewport: { width: 240, height: 160 }, hasTouch: true }); await umgebung.addInitScript(seltenZeichnen);
   try {
     const seite = await umgebung.newPage(), adresse = `http://localhost:${PORT + 1}/Funkstille/?app`;
     seite.on('pageerror', (e) => meldungen.push(`App: ${e.message}`));
@@ -239,7 +281,7 @@ async function teilApp() {
 
 try {
   const t0 = Date.now(), dauer = {};
-  await Promise.all([teilBeruehrung, teilWeg, teilKamera, teilSturz, teilApp].map((f) => f().then(() => { dauer[f.name.slice(4)] = Math.round((Date.now() - t0) / 1000); })));
+  await Promise.all([teilBeruehrung, teilWeg, teilKamera, teilSturz, teilMara, teilApp].map((f) => f().then(() => { dauer[f.name.slice(4)] = Math.round((Date.now() - t0) / 1000); })));
   console.log('Sekunden:', JSON.stringify(dauer));
   pruefe('Keine Fehlermeldungen', meldungen.length === 0, meldungen.join(' | ').slice(0, 600));
 } catch (e) { pruefe('Test lief durch', false, e.message); }

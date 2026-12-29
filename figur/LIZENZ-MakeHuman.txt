@@ -1,0 +1,14 @@
+Mara (mara.glb, berg.glb, schlicht.glb und die Bilder in diesem Ordner)
+
+Der Grundkörper, die Regler für Gesicht und Körper, das Hautfoto und die Wimpern stammen aus
+MakeHuman (http://www.makehumancommunity.org). Sie wurden im September 2020 ausdrücklich unter
+CC0 1.0 Universal (gemeinfrei) freigegeben von:
+
+  Data Collection AB, https://www.datacollection.se
+  Joel Palmius
+  Jonas Hauquier
+
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+Bezogen über das Paket "ara3d-data" 1.4.0 (npm, Lizenz CC0-1.0).
+
+Gesichtszüge, Haare, Kleidung, Ausrüstung, Schmuck und Skelett-Anpassung wurden für dieses Spiel gebaut.

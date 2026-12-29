@@ -11,7 +11,7 @@ const el = (name, klasse, text) => {
 };
 
 export class Menue {
-  constructor(fenster, { beiOeffnen, beiSchliessen, beiNeubeginn }) {
+  constructor(fenster, { beiOeffnen, beiSchliessen, beiNeubeginn, beiMara }) {
     this.fenster = fenster;
     this.offen = false;
     this.beiOeffnen = beiOeffnen; this.beiSchliessen = beiSchliessen;
@@ -39,6 +39,7 @@ export class Menue {
     knopf(TEXTE.vomAnfang, () => { this.schliesse(); beiNeubeginn(); });
     knopf(TEXTE.zuruecksetzen, () => zuruecksetzen());
     knopf(TEXTE.kopieren, (b) => this.kopiere(b));
+    knopf(TEXTE.mara, () => { this.schliesse(); beiMara(); }, 'breit');
     this.kopierfeld = el('textarea'); this.kopierfeld.id = 'kopierfeld'; this.kopierfeld.readOnly = true; this.kopierfeld.hidden = true;
     fuss.append(this.kopierfeld);
 

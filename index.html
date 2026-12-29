@@ -93,7 +93,19 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 #menue footer { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 14px; }
 #menue footer button { font-size: 16px; padding: 0 10px; }
 #kopierfeld { grid-column: 1 / -1; height: 90px; font: 14px/1.4 ui-monospace, monospace; -webkit-user-select: text; user-select: text; }
-@media (max-width: 480px) { .zeile { grid-template-columns: minmax(0, 1fr) 110px 62px; gap: 10px; } #menue { padding-left: 16px; } }
+#betrachter { position: fixed; inset: 0; height: max(100%, var(--voll)); }
+#betrachter .ziehen { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+#betrachter .leiste { position: absolute; left: var(--l); right: var(--r); bottom: var(--u); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 24px; pointer-events: none; }
+#betrachter .leiste button { pointer-events: auto; }
+#betrachter .leiste p { flex-basis: 100%; margin: 0; text-align: center; color: var(--grau); font-size: 15px; }
+#betrachter .wahl { display: flex; gap: 6px; }
+#betrachter .zurueck { position: absolute; top: var(--o); right: var(--r); }
+#betrachter button[aria-pressed=true] { background: var(--schnee); color: var(--nacht); }
+#betrachter.laedt .wahl { opacity: .5; }
+body.mara-ansehen :is(#rand, #joystick, #titelbild, #ende, #menueknopf, #menue, #quer) { display: none !important; }
+.tafel button + button { margin-left: 10px; }
+#menue footer .breit { grid-column: 1 / -1; }
+@media (max-width: 480px) { .tafel button + button { margin: 10px 0 0; } .zeile { grid-template-columns: minmax(0, 1fr) 110px 62px; gap: 10px; } #menue { padding-left: 16px; } }
 </style>
 </head>
 <body data-lage="titel">
@@ -125,6 +137,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
   <h1 data-text="titel">Funkstille</h1>
   <p data-text="untertitel">Level 1 – Der Grat</p>
   <button id="start" class="haupt" type="button" disabled>Der Berg wird aufgebaut …</button>
+  <button id="maraknopf" type="button" data-text="mara" hidden>Mara ansehen</button>
   <p class="klein" data-text="bedienungTouch">Links wischen: gehen. Rechts wischen: umschauen.</p>
   <p id="alsapp" class="klein" data-text="alsApp" hidden></p>
 </div>
@@ -141,6 +154,8 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 <button id="menueknopf" type="button" aria-label="Einstellungen">
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path class="zu" d="M6 6l12 12M18 6L6 18"/><g class="auf"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></g></svg>
 </button>
+
+<div id="betrachter" hidden></div>
 
 <script type="module">
   // Erst die Texte einsetzen, dann das Spiel laden. Geht etwas schief, steht die Meldung auf dem Bildschirm.

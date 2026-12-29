@@ -35,6 +35,7 @@ export const U = {
   uDrift: { value: new THREE.Vector2() },
   uWindRichtung: { value: new THREE.Vector2(1, 0) },
   uFigurSonne: { value: 1 },
+  uFigurStaub: { value: 1 },   // Schnee auf Maras Kleidung: 0 = keiner
   uHoehen: { value: null }, uHoehenFeld: { value: new THREE.Vector4() }, // Schneehöhe am Weg, für den Fuß der Felsen
 };
 
@@ -168,27 +169,29 @@ const GLANZ = /* glsl */`
 /** Schneestaub auf Jacke und Rucksack + heller Rand im Gegenlicht */
 const FIGUR = /* glsl */`
   vec3 nW = inverseTransformDirection(normal, viewMatrix);
-  float staub = texture2D(uRauschen, vWeltOrt.xy * 0.9 + vWeltOrt.z).a;
-  staub = smoothstep(0.55, 1.05, nW.y * 0.8 + staub * 0.55) * uStaub;
+  float staub = texture2D(uRauschen, STAUBORT.xy * 0.9 + STAUBORT.z).a;
+  staub = smoothstep(0.55, 1.05, nW.y * 0.8 + staub * 0.55) * uStaub * uFigurStaub;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.90, 0.95), staub);
 `;
 
 /**
  * Rüstet ein Material mit Nebel und Oberfläche aus.
  * art: 'schnee' | 'eis' | 'figur' | null
+ * stueck: eigene Zusätze eines Materials (siehe src/figur/stoffe.js): { name, saum, staubOrt, uniforms, punktKopf, form, punkt, kopf, oberflaeche, lichtArt, licht, ende }
  */
-export function mitAtmosphaere(material, { art = null, nebelMax = 1, mass = 0.1, fels = 0, koernung = 0.6, staub = 0.8, licht = false, felsLicht = false, festesLicht = null } = {}) {
+export function mitAtmosphaere(material, { art = null, nebelMax = 1, mass = 0.1, fels = 0, koernung = 0.6, staub = 0.8, licht = false, felsLicht = false, festesLicht = null, stueck = null } = {}) {
   const eigene = {
     uNebelMax: { value: nebelMax }, uMass: { value: mass }, uFels: { value: fels },
     uKoernung: { value: koernung }, uStaub: { value: staub },
   };
   material.fog = false;
   material.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U, eigene);
+    Object.assign(sh.uniforms, U, eigene, stueck?.uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWeltOrt; varying vec3 vLicht;
+        varying vec3 vWeltOrt; varying vec3 vLicht; ${stueck?.punktKopf ?? ''}
         ${licht ? 'attribute vec2 licht;' : ''}${felsLicht ? 'attribute float felsSonne; attribute float glatt; uniform sampler2D uHoehen; uniform vec4 uHoehenFeld; varying float vUeberBoden;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${stueck?.form ?? ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 weltO = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
@@ -197,32 +200,37 @@ export function mitAtmosphaere(material, { art = null, nebelMax = 1, mass = 0.1,
         vWeltOrt = (modelMatrix * weltO).xyz;
         ${felsLicht ? `vec2 hu = (vWeltOrt.xz - uHoehenFeld.xy) * uHoehenFeld.zw;
           vUeberBoden = abs(hu.x - 0.5) < 0.5 && abs(hu.y - 0.5) < 0.5 ? vWeltOrt.y - textureLod(uHoehen, hu, 0.0).r : 9.0;` : ''}
-        vLicht = ${licht ? 'vec3(licht, 0.0)' : felsLicht ? 'vec3(felsSonne, 0.55 + 0.45 * smoothstep(-0.1, 0.5, position.y), glatt)' : 'vec3(1.0)'};`);
-    const oberflaeche = art === 'figur' ? FIGUR : art ? SCHNEE : '';
+        vLicht = ${licht ? 'vec3(licht, 0.0)' : felsLicht ? 'vec3(felsSonne, 0.55 + 0.45 * smoothstep(-0.1, 0.5, position.y), glatt)' : 'vec3(1.0)'};
+        ${stueck?.punkt ?? ''}`);
+    const oberflaeche = (stueck?.oberflaeche ?? '') + (art === 'figur' ? FIGUR : art ? SCHNEE : '');
     const rand = art === 'figur' ? /* glsl */`
       float saum = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
-      outgoingLight += luftFarbe(normalize(vWeltOrt - cameraPosition)) * saum * 0.28;` : '';
+      outgoingLight += luftFarbe(normalize(vWeltOrt - cameraPosition)) * saum * ${(stueck?.saum ?? 0.28).toFixed(2)};` : '';
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         ${art === 'eis' ? '#define EIS' : ''}
         ${felsLicht ? '#define FUSS\n varying float vUeberBoden;' : ''}
         #define LIEGT ${felsLicht ? 'mix(nW.y, vLicht.z, 0.75)' : 'nW.y'}
         varying vec3 vWeltOrt; varying vec3 vLicht;
-        uniform vec2 uWindRichtung; uniform float uFigurSonne;
+        uniform vec2 uWindRichtung; uniform float uFigurSonne, uFigurStaub;
+        #define STAUBORT ${stueck?.staubOrt ?? 'vWeltOrt'}
         uniform float uNebelMax, uMass, uFels, uKoernung, uStaub;
-        ${LUFT}`)
+        ${LUFT}
+        ${stueck?.kopf ?? ''}`)
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${stueck?.lichtArt ?? ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${oberflaeche}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         float sonneDa = ${art === 'figur' ? (festesLicht ?? 'uFigurSonne') : 'vLicht.x'};
         ${art === 'eis' ? 'reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.52, 0.72, 0.84) * uSonnenKraft * 0.30; // Eis leuchtet in der Sonne von innen' : ''}
         reflectedLight.directDiffuse *= sonneDa;
         ${art && art !== 'figur' ? 'reflectedLight.indirectDiffuse *= 0.80 + 0.55 * max(dot(nW, normalize(vec3(uSonne.x + 0.35, 0.25, uSonne.z))), 0.0);' : ''}
-        reflectedLight.indirectDiffuse *= vLicht.y;`)
-      .replace('#include <opaque_fragment>', `${rand}${art && art !== 'figur' ? GLANZ : ''}
+        reflectedLight.indirectDiffuse *= vLicht.y;
+        ${stueck?.licht ?? ''}`)
+      .replace('#include <opaque_fragment>', `${rand}${art && art !== 'figur' ? GLANZ : ''}${stueck?.ende ?? ''}
         #include <opaque_fragment>
         gl_FragColor.rgb = mitNebel(gl_FragColor.rgb, vWeltOrt, cameraPosition, uNebelMax);`);
   };
-  material.customProgramCacheKey = () => `funk-${art}-${licht}-${felsLicht}-${festesLicht}`;
+  material.customProgramCacheKey = () => `funk-${art}-${licht}-${felsLicht}-${festesLicht}-${stueck?.name}`;
   return material;
 }
 
