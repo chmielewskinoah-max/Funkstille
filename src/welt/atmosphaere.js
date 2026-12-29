@@ -1,7 +1,7 @@
 // Himmel, Sonne, Nebel und Licht. Bestimmt die Farbstimmung des ganzen Spiels.
 // Jede Oberfläche läuft durch mitAtmosphaere(), damit Nebel und Licht überall gleich sind.
 import * as THREE from '../../lib/three.module.js';
-import { rauschTextur, mische } from './rauschen.js';
+import { rauschTextur, felsTextur, mische } from './rauschen.js';
 
 // ---------- Farben und Sonnenstand (hier darf man spielen) ----------
 const FARBEN = {
@@ -31,6 +31,7 @@ export const U = {
   uSonne: { value: sonnenRichtung },
   uWolkenHoehe: { value: WOLKEN_HOEHE },
   uRauschen: { value: null },
+  uFelsmuster: { value: null },
   uDrift: { value: new THREE.Vector2() },
   uWindRichtung: { value: new THREE.Vector2(1, 0) },
   uFigurSonne: { value: 1 },
@@ -42,7 +43,7 @@ export const LUFT = /* glsl */`
   uniform float uZeit, uSicht, uSonnenKraft, uSturm, uWolkenHoehe;
   uniform vec3 uHorizont, uZenit, uTiefe, uSonnenFarbe, uSonne;
   uniform vec2 uDrift;
-  uniform sampler2D uRauschen;
+  uniform sampler2D uRauschen, uFelsmuster;
   vec3 luftFarbe(vec3 r) {
     vec3 c = mix(uHorizont, uZenit, smoothstep(-0.02, 0.46, r.y));
     c = mix(c, uTiefe, smoothstep(0.02, -0.45, r.y));
@@ -87,37 +88,53 @@ export const LUFT = /* glsl */`
 const SCHNEE = /* glsl */`
   vec3 nW = inverseTransformDirection(normal, viewMatrix);
   float steil = 1.0 - smoothstep(0.55, 0.85, nW.y);
-  // Muster von oben (vom Wind längs gezogen) und von zwei Seiten, damit an Wänden nichts verschmiert
+  // Schnee: Muster von oben, vom Wind längs gezogen
   vec2 oW = vec2(dot(vWeltOrt.xz, vec2(0.90, 0.43)) * 0.62, dot(vWeltOrt.xz, vec2(-0.43, 0.90)) * 1.35) * uMass;
-  float seit = smoothstep(0.35, 0.65, abs(nW.x) / (abs(nW.x) + abs(nW.z) + 0.001));
-  vec4 oben = texture2D(uRauschen, oW);
-  vec2 wA = vWeltOrt.xy * uMass * vec2(1.0, 0.8), wB = vWeltOrt.zy * uMass * vec2(1.0, 0.8) + 0.37;
-  vec2 wAx = dFdx(wA), wAy = dFdy(wA), wBx = dFdx(wB), wBy = dFdy(wB);
-  vec4 wand = oben;
-  if (steil > 0.0) wand = mix(textureGrad(uRauschen, wA, wAx, wAy), textureGrad(uRauschen, wB, wBx, wBy), seit); // nur wo es steil ist
-  vec4 fein = mix(oben, wand, steil);
+  vec4 fein = texture2D(uRauschen, oW);
   vec4 grob = texture2D(uRauschen, (vWeltOrt.xz + vWeltOrt.y * vec2(0.6, 0.45)) * uMass * 0.19 + 0.3);
+  // Fels: kantige Bruchflächen, von zwei Seiten aufgelegt, damit an Wänden nichts verschmiert
+  float seit = smoothstep(0.42, 0.58, abs(nW.x) / (abs(nW.x) + abs(nW.z) + 0.001));
+  vec2 wA = vWeltOrt.xy * uMass * 0.62, wB = vWeltOrt.zy * uMass * 0.62 + 0.37;
+  vec2 wAx = dFdx(wA), wAy = dFdy(wA), wBx = dFdx(wB), wBy = dFdy(wB);
+  vec4 bruch = vec4(0.5, 0.5, 1.0, 0.5);
+  if (steil > 0.0) fein = mix(fein, seit > 0.5 ? textureGrad(uRauschen, wB * 1.6, wBx * 1.6, wBy * 1.6) : textureGrad(uRauschen, wA * 1.6, wAx * 1.6, wAy * 1.6), steil);
+  if (steil > 0.0) { // nur am Übergang beider Seiten zweimal nachschlagen, das spart Rechenzeit
+    #ifdef EIS
+    const float gm = 1.3;
+    #else
+    const float gm = 1.0;
+    #endif
+    if (seit < 1.0) bruch = textureGrad(uFelsmuster, wA * gm, wAx * gm, wAy * gm);
+    if (seit > 0.0) bruch = mix(bruch, textureGrad(uFelsmuster, wB * gm, wBx * gm, wBy * gm), seit);
+  }
   float liegt = LIEGT; // wie flach es hier ist: auf flachen Stellen bleibt Schnee liegen
-  float fels = smoothstep(uFels, uFels - 0.045, liegt + (grob.b - 0.5) * 0.34 + (fein.a - 0.5) * 0.46);
-  fels *= 1.0 - smoothstep(0.80, 0.90, liegt);
+  float fels = smoothstep(uFels, uFels - 0.035, liegt + (grob.b - 0.5) * 0.30 + (0.5 - bruch.a) * 0.42 + (fein.a - 0.5) * 0.16);
+  fels *= 1.0 - smoothstep(0.76, 0.86, liegt);
   vec3 schneeF = mix(vec3(0.70, 0.80, 0.88), vec3(0.92, 0.94, 0.95), smoothstep(0.25, 0.95, nW.y));
   schneeF *= 0.93 + 0.11 * fein.a;
   // Schneefahnen, die über den Boden treiben
   vec2 quer = vec2(-uWindRichtung.y, uWindRichtung.x);
   vec2 uvT = vec2(dot(vWeltOrt.xz, uWindRichtung) * 0.045, dot(vWeltOrt.xz, quer) * 0.30) - vec2(dot(uDrift, uWindRichtung) * 0.055, 0.0);
   float treiben = smoothstep(0.62, 0.95, texture2D(uRauschen, uvT).a) * uSturm * smoothstep(60.0, 8.0, vViewPosition.z) * nW.y;
-  vec4 korn = vec4(0.5);
-  if (fels > 0.0) korn = seit > 0.5 ? textureGrad(uRauschen, wB * 4.7, wBx * 4.7, wBy * 4.7) : textureGrad(uRauschen, wA * 4.7, wAx * 4.7, wAy * 4.7);
-  // Fels: warmes Braungrau, Schichten, dunkle Risse, angewehter Schnee in den Poren
-  float schicht = 0.5 + 0.5 * sin((vWeltOrt.y * 5.5 + grob.a * 14.0 + fein.b * 5.0) * uMass * 7.0);
-  vec3 felsF = mix(vec3(0.105, 0.095, 0.088), vec3(0.345, 0.288, 0.230), clamp(fein.a * 0.70 + korn.a * 0.45 + schicht * 0.25 - 0.30, 0.0, 1.0));
-  felsF *= mix(0.42, 1.0, smoothstep(0.0, 0.07, abs(fein.b - 0.47)));
-  felsF = mix(felsF, vec3(0.62, 0.68, 0.72), smoothstep(0.60, 0.88, wand.a * 0.7 + grob.b * 0.4) * 0.42 * step(0.001, uFels));
+  vec4 korn = vec4(0.5, 0.5, 1.0, 0.5);
+  if (fels > 0.0) korn = seit > 0.5 ? textureGrad(uFelsmuster, wB * 4.3, wBx * 4.3, wBy * 4.3) : textureGrad(uFelsmuster, wA * 4.3, wAx * 4.3, wAy * 4.3);
+  // Warmes Braungrau; vorstehende Stücke heller, Risse dunkel, in Vertiefungen etwas Reif
+  float ton = clamp(bruch.a * 0.50 + korn.a * 0.30 + (grob.a - 0.5) * 0.55 + (fein.a - 0.5) * 0.70 + 0.05, 0.0, 1.0);
+  vec3 felsF = mix(vec3(0.088, 0.086, 0.087), vec3(0.300, 0.268, 0.234), ton);
+  felsF *= (0.70 + 0.30 * bruch.b) * (0.86 + 0.14 * korn.b);
+  felsF = mix(felsF, vec3(0.60, 0.66, 0.70), smoothstep(0.52, 0.80, grob.b * 0.6 + (1.0 - korn.a) * 0.35 + nW.y * 0.3) * 0.38 * step(0.001, uFels));
   #ifdef EIS
-    vec2 uvE = vec2(vWeltOrt.x + vWeltOrt.z, vWeltOrt.y * 0.16) * uMass;
-    float riefe = texture2D(uRauschen, uvE).a;
-    vec3 eisF = mix(vec3(0.17, 0.37, 0.52), vec3(0.62, 0.78, 0.88), riefe * 0.75 + fein.b * 0.35);
-    vec3 grund = mix(schneeF, eisF, smoothstep(0.82, 0.55, nW.y + (fein.a - 0.5) * 0.3));
+    // Eis: außen hell und verschneit, in den Spalten tiefblau, dazu schräge Jahresschichten
+    float tief = 1.0 - vLicht.y;
+    float jahr = texture2D(uRauschen, vec2(vWeltOrt.y * 0.75 + dot(vWeltOrt.xz, vec2(0.16, -0.11)) + grob.a * 0.7, dot(vWeltOrt.xz, vec2(0.05, 0.04))) * uMass * 2.4).a;
+    if (steil > 0.0) korn = seit > 0.5 ? textureGrad(uFelsmuster, wB * 5.1, wBx * 5.1, wBy * 5.1) : textureGrad(uFelsmuster, wA * 5.1, wAx * 5.1, wAy * 5.1);
+    float reif = smoothstep(0.45, 0.75, grob.b * 0.55 + fein.a * 0.30 + (1.0 - korn.a) * 0.25 + max(nW.y, 0.0) * 0.4); // angewehter Reif
+    vec3 eisF = mix(vec3(0.70, 0.82, 0.88), vec3(0.24, 0.50, 0.64), clamp(0.30 + tief * 1.0 + smoothstep(0.40, 0.62, jahr) * 0.40 - 0.2 + (0.5 - bruch.a) * 0.70 + (0.5 - korn.a) * 0.35, 0.0, 1.0));
+    eisF = mix(eisF, vec3(0.05, 0.22, 0.36), smoothstep(0.45, 0.92, tief) * 0.85);
+    eisF = mix(eisF, vec3(0.74, 0.84, 0.92), vLicht.x * 0.70); // in der Sonne eher weiß als blau
+    eisF *= (0.60 + 0.40 * bruch.b) * (0.78 + 0.22 * korn.b);
+    eisF = mix(eisF, schneeF, reif * 0.55 * (1.0 - tief));
+    vec3 grund = mix(schneeF * 1.04, eisF, smoothstep(0.66, 0.42, nW.y + (fein.a - 0.5) * 0.35 - tief * 0.12));
   #else
     vec3 grund = schneeF;
   #endif
@@ -130,10 +147,15 @@ const SCHNEE = /* glsl */`
   #endif
   diffuseColor.rgb *= mix(grund, felsF, fels);
   float schneeig = 1.0 - fels;
-  vec2 k = ((fein.rg - 0.5) * mix(1.0, 1.8, fels) + (korn.rg - 0.5) * 1.6 * fels) * uKoernung;
+  vec2 k = (fein.rg - 0.5) * uKoernung * (1.0 - fels);
+  #ifdef EIS
+  vec2 kF = ((bruch.rg - 0.5) * 1.5 + (korn.rg - 0.5) * 0.7) * uKoernung * steil;
+  #else
+  vec2 kF = ((bruch.rg - 0.5) * 2.6 + (korn.rg - 0.5) * 1.7 + (fein.rg - 0.5) * 1.3) * uKoernung * fels;
+  #endif
   vec3 kO = vec3(k.x * 0.90 - k.y * 0.43, 0.0, k.x * 0.43 + k.y * 0.90);
-  vec3 kW = mix(vec3(k.x, k.y, 0.0), vec3(0.0, k.y, k.x), seit);
-  nW = normalize(nW + mix(kO, kW, steil));
+  vec3 kW = mix(vec3(kF.x, kF.y, 0.0), vec3(0.0, kF.y, kF.x), seit);
+  nW = normalize(nW + kO + kW);
   normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
 `;
 
@@ -192,7 +214,9 @@ export function mitAtmosphaere(material, { art = null, nebelMax = 1, mass = 0.1,
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${oberflaeche}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         float sonneDa = ${art === 'figur' ? (festesLicht ?? 'uFigurSonne') : 'vLicht.x'};
+        ${art === 'eis' ? 'reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.52, 0.72, 0.84) * uSonnenKraft * 0.30; // Eis leuchtet in der Sonne von innen' : ''}
         reflectedLight.directDiffuse *= sonneDa;
+        ${art && art !== 'figur' ? 'reflectedLight.indirectDiffuse *= 0.80 + 0.55 * max(dot(nW, normalize(vec3(uSonne.x + 0.35, 0.25, uSonne.z))), 0.0);' : ''}
         reflectedLight.indirectDiffuse *= vLicht.y;`)
       .replace('#include <opaque_fragment>', `${rand}${art && art !== 'figur' ? GLANZ : ''}
         #include <opaque_fragment>
@@ -205,6 +229,7 @@ export function mitAtmosphaere(material, { art = null, nebelMax = 1, mass = 0.1,
 export class Atmosphaere {
   constructor(szene) {
     U.uRauschen.value = rauschTextur();
+    U.uFelsmuster.value = felsTextur();
 
     this.himmel = new THREE.Mesh(new THREE.SphereGeometry(3400, 32, 20), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, uniforms: U,

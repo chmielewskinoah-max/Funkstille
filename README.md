@@ -20,13 +20,14 @@ nie mitten im Spiel. Welche Version läuft, steht oben im Einstellungsmenü.
 |---|---|
 | Sturm, Licht, Kameraabstand, Lauftempo | `einstellungen.js` (oder im Spiel über den Knopf oben rechts) |
 | Alle Texte im Spiel | `texte.js` |
-| Verlauf des Weges, Wände und Abgründe daneben, große Felsen, Zelt, Speicherpunkte, Kamerafahrten | `level/level1.js` |
+| Verlauf des Weges, Wände und Abgründe daneben, große Felsen, Eis an den Wänden, Zelt, Speicherpunkte, Kamerafahrten | `level/level1.js` |
 | Maras Aussehen und Animation | `src/figur/mara-modell.js` |
 | Wie sich Mara bewegt und abstürzt | `src/figur/steuerung.js` |
 | Kamera | `src/kamera.js` |
 | Himmel, Sonne, Nebel, Farbstimmung | `src/welt/atmosphaere.js` |
 | Wind und Schneeflocken | `src/welt/wetter.js` |
-| Gipfel, Bergketten, Gletscher, Wolkenmeer | `src/welt/kulisse.js` |
+| Gipfel, Bergketten, Berghang gegenüber, Gletscher in der Ferne, Wolkenmeer | `src/welt/kulisse.js` |
+| Form von Gletscherbruch, gefrorenen Wasserfällen und Eiszapfen | `src/welt/eis.js` |
 | Form des Berghangs (Schneewehen, Felsstufen, kleine Brocken) | `src/boden.js` |
 | Aussehen von Hang, Felsen und Zelt | `src/welt/gelaende.js` |
 

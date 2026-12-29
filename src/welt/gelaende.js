@@ -2,10 +2,12 @@
 import * as THREE from '../../lib/three.module.js';
 import { mitAtmosphaere, U } from './atmosphaere.js';
 import { rauschen } from './rauschen.js';
+import { erstelleEis } from './eis.js';
 
 export function erstelleGelaende(boden, weg, level) {
   const gruppe = new THREE.Group();
   gruppe.add(hang(boden), felsen(boden));
+  if (level.eis) gruppe.add(erstelleEis(boden, level.eis));
   if (level.zelt) gruppe.add(zelt(boden, weg, level.zelt));
   return gruppe;
 }

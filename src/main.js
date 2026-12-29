@@ -134,7 +134,7 @@ function schleife(jetzt) {
   if (menue.offen && infoZeit > 300) {
     infoZeit = 0;
     const i = bild.info.render, dichte = bild.getPixelRatio().toFixed(2).replace('.', ',');
-    menue.setzeInfo(`${eingabe.controller ? TEXTE.controllerAn : TEXTE.controllerAus} · ${leistung.fps} FPS · Schärfe ${dichte} · ${Math.round(i.triangles / 1000)} Tsd. Dreiecke · Version ${VERSION}`);
+    menue.setzeInfo(`${eingabe.controller ? TEXTE.controllerAn : TEXTE.controllerAus} · ${leistung.fps} FPS · Schärfe ${dichte} · ${Math.round(i.triangles / 1000)} Tsd. Dreiecke · Bild ${innerWidth}×${$('bild').clientHeight} (Fenster ${innerHeight}, Bildschirm ${screen.width}×${screen.height}) · Version ${VERSION}`);
   }
   document.body.classList.toggle('controller', eingabe.controller);
 }

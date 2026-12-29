@@ -77,6 +77,54 @@ async function teilWeg() {
 
 }
 
+// Kamera rundherum, zurückgehen, und das Bild bis zum unteren Rand
+async function teilKamera() {
+  const seite = await neueSeite(); await anhalten(seite);
+  const k360 = await seite.evaluate(() => {
+    const { steuerung: s, kamera: k, eingabe: e, schritt, weg } = spiel, aus = {}, winkel = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    for (const [name, r] of [['links', 1], ['rechts', -1]]) {
+      s.vonVorn(); s.setzeAuf(weg.start + 30); k.springe(s); k.titel = 0; schritt(1 / 60);
+      let summe = 0, vorher = k.richtung, sprung = 0;
+      for (let i = 0; i < 400; i++) { // eine ganze Umdrehung und noch etwas mehr
+        
+        spiel.kamera.aktualisiere(1 / 60, s, { x: 0, y: 0, blickX: -r * 0.02 / spiel.werte.blickTempo, blickY: 0 }, spiel.werte, spiel.wetter?.wind ?? { staerke: 0 }, false);
+        const d = winkel(k.richtung - vorher); summe += d; sprung = Math.max(sprung, Math.abs(d)); vorher = k.richtung;
+      }
+      aus[name] = { summe: summe * r, sprung };
+    }
+    // Umdrehen und mit „nach vorn“ zurücklaufen: die Kamera bleibt hinter Mara
+    s.vonVorn(); s.setzeAuf(weg.start + 34); k.springe(s); schritt(1 / 60); k.dreh = 3; k.ruhe = 0;
+    const von = s.s; e.stick.x = 0; e.stick.y = 1; let gestuerzt = false;
+    for (let i = 0; i < 600; i++) { schritt(1 / 60); gestuerzt ||= s.modus === 'faellt'; }
+    e.stick.y = 0; aus.zurueck = { weit: von - s.s, dreh: Math.abs(k.dreh), gestuerzt };
+    // Schräg geschaut und losgelaufen: die Kamera kommt wieder nach vorn
+    s.vonVorn(); k.springe(s); k.dreh = 1.2; k.ruhe = 0; e.stick.y = 1; for (let i = 0; i < 420; i++) schritt(1 / 60); e.stick.y = 0;
+    aus.vorn = Math.abs(k.dreh);
+    return aus;
+  });
+  pruefe('Kamera dreht sich ganz im Kreis, in beide Richtungen', ['links', 'rechts'].every((r) => k360[r].summe > 6.4 && k360[r].sprung < 0.1), `${k360.links.summe.toFixed(1)} / ${k360.rechts.summe.toFixed(1)}`);
+  pruefe('Umdrehen und zurücklaufen geht, die Kamera bleibt hinter Mara', k360.zurueck.weit > 8 && k360.zurueck.dreh > 2.2 && !k360.zurueck.gestuerzt, `${k360.zurueck.weit.toFixed(1)} m`);
+  pruefe('Beim Gehen schwenkt die Kamera wieder nach vorn', k360.vorn < 0.1);
+
+  // iPad als App nachgestellt: das Fenster ist um die Statusleiste (32 Punkte) zu niedrig
+  const pad = await (await browser.newContext({ viewport: { width: 1590, height: 1160 }, hasTouch: true })).newPage();
+  await pad.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { get: () => true });
+    Object.defineProperty(screen, 'width', { get: () => 1192 }); Object.defineProperty(screen, 'height', { get: () => 1590 });
+  });
+  await pad.route('**/src/main.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.da = true;' })); // nur die Seite, ohne Spiel
+  await pad.goto(`http://localhost:${PORT}/`); await pad.waitForFunction(() => window.da);
+  const hoehe = async (b, h, soll) => { // Fenstergröße einstellen und warten, bis alle Ebenen so hoch sind wie gewünscht
+    await pad.setViewportSize({ width: b, height: h });
+    const messen = () => ['bild', 'flaeche', 'rand', 'blende'].map((i) => document.getElementById(i).getBoundingClientRect()).map((r) => (r.top === 0 ? Math.round(r.height) : -1));
+    await pad.waitForFunction(`innerHeight === ${h} && (${messen})().every((x) => x === ${soll})`, null, { timeout: 8000 }).catch(() => {});
+    const ist = await pad.evaluate(messen); return ist.every((x) => x === soll) ? '' : `${b}×${h}: ${ist}`;
+  };
+  // quer, hochkant, richtig gemeldet, zwei Apps nebeneinander
+  const falsch = [await hoehe(1590, 1160, 1192), await hoehe(1192, 1558, 1590), await hoehe(1590, 1192, 1192), await hoehe(795, 1160, 1160)].filter(Boolean);
+  pruefe('Bild füllt als App auf dem iPad auch den unteren Rand', falsch.length === 0, falsch.join(' | '));
+}
+
 async function teilSturz() {
   const seite = await neueSeite(); await anhalten(seite);
   const sturz = await seite.evaluate(() => {
@@ -188,7 +236,9 @@ async function teilApp() {
 }
 
 try {
-  await Promise.all([teilBeruehrung(), teilWeg(), teilSturz(), teilApp()]);
+  const t0 = Date.now(), dauer = {};
+  await Promise.all([teilBeruehrung, teilWeg, teilKamera, teilSturz, teilApp].map((f) => f().then(() => { dauer[f.name.slice(4)] = Math.round((Date.now() - t0) / 1000); })));
+  console.log('Sekunden:', JSON.stringify(dauer));
   pruefe('Keine Fehlermeldungen', meldungen.length === 0, meldungen.join(' | ').slice(0, 600));
 } catch (e) { pruefe('Test lief durch', false, e.message); }
 

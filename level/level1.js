@@ -90,6 +90,19 @@ export const LEVEL1 = {
     { nach: 134, seite: -5.4, groesse: 3.8, hoch: 1.7 },
   ],
 
+  // Eis an den Wänden. Jeder Punkt: [x, z, halbe Breite, Dicke], von oben nach unten.
+  //   art: 'bruch' = Gletscher, der in Blöcke zerbricht    'fall' = gefrorener Wasserfall
+  //   zelle = Größe der Eisblöcke [längs, quer],  hoch = wie weit sie herausragen
+  //   block = [kleinste, größte] Eisblöcke in Metern,  dicht = wie viele (1 = dicht an dicht),  zapfen = Eiszapfen je Meter Kante
+  eis: [
+    // Hängegletscher links vom Übergang: bricht aus der Wand und füllt den Kessel darunter
+    { art: 'bruch', zelle: [5.0, 7.5], hoch: 1.0, raster: 0.7, block: [1.1, 6.6], dicht: 1.2, zapfen: 2.2,
+      punkte: [[-98, -116, 18, 3], [-66, -103, 17, 4], [-46, -93, 15, 4.5], [-31, -83, 13, 4], [-21, -74, 14, 3.5], [-15, -65, 11, 2.5], [-15, -56, 6, 1]] },
+    // Gefrorene Wasserfälle in der Wand daneben
+    { art: 'fall', raster: 0.45, punkte: [[-44, -61, 2.2, 0.6], [-35, -61.5, 3.4, 1.4], [-26, -62, 4.2, 1.6], [-19, -63, 5.0, 1.2]] },
+    { art: 'fall', raster: 0.45, punkte: [[-36, -103, 1.6, 0.5], [-24, -101, 2.8, 1.2], [-13, -98, 3.4, 1.2], [-7, -96, 3.2, 0.7]] },
+  ],
+
   // Maras kleines Zelt am Start
   zelt: { nach: 8.4, seite: -3.1, drehung: -40 },
 };

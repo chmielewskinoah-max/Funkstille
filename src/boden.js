@@ -25,7 +25,7 @@ export class Boden {
       weg.bei(s, p); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z);
     }
     this.nah = { x0, x1, z0, z1 };
-    this.X = achse(x0 - RAND.links, x1 + RAND.rechts, x0 - 9, x1 + 8);
+    this.X = achse(x0 - RAND.links, x1 + RAND.rechts, x0 - 17, x1 + 8);
     this.Z = achse(z0 - RAND.vorn, z1 + RAND.hinten, z0 - 2, z1 + 2);
     this.nx = this.X.length; this.nz = this.Z.length;
 
@@ -37,10 +37,10 @@ export class Boden {
     this.H = new Float32Array(this.nx * this.nz);
     for (let j = 0, k = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++, k++) this.H[k] = this.formel(this.X[i], this.Z[j]);
     // An senkrechten Wänden halten keine losen Brocken
-    this.felsen = this.felsen.filter((f) => !f.wild || f.groesse > 3 || this.gefaelle(f.x, f.z).steil < 1.05);
+    this.felsen = this.felsen.filter((f) => !f.wild || this.haengt(f) < f.groesse * f.hoch * 0.6);
     this.haeufeSchnee();
     if (level.zelt) this.ebneZeltplatz(level.zelt);
-    for (const f of this.felsen) f.y = this.hoehe(f.x, f.z) + f.groesse * f.hoch * (f.groesse < 0.45 ? 0.12 : f.wild ? -0.12 : -0.02);
+    for (const f of this.felsen) f.y = this.hoehe(f.x, f.z) + f.groesse * f.hoch * (f.groesse < 0.45 ? 0.12 : f.wild ? -0.12 : -0.02) - (f.wild ? 0 : Math.max(0, this.haengt(f) - f.groesse * f.hoch * 0.5) * 0.6);
     this.hindernisse = this.felsen.filter((f) => f.groesse > 0.3 && f.abstand < 14).map((f) => ({ x: f.x, z: f.z, r: f.groesse * 0.86, f }));
     this.backeLicht(sonne);
   }
@@ -83,6 +83,8 @@ export class Boden {
     h += (kanten(x * 0.062 + 13, z * 0.062, 5) - 0.42) * 13 * weich(4, 24, weit) * fels;
     h += (kanten(x * 0.21, z * 0.21 + 31, 4) - 0.42) * 3.4 * fels;
     // Felsbänke: waagerechte Absätze, auf denen Schnee liegen bleibt
+    const bank = 10.5, tb = h / bank + schichten(x * 0.022 + 9, z * 0.022, 2) * 2.2, rb = tb - Math.floor(tb);
+    h += (weich(0.42, 1, rb) - rb) * bank * 0.70 * weich(9, 20, weit) * fels * (seite < 0 ? 1 : 0.6);
     const stufe = 3.1, t = h / stufe + schichten(x * 0.05, z * 0.05 + 60, 2) * 1.6, r = t - Math.floor(t);
     h += (weich(0.35, 1, r) - r) * stufe * 0.62 * fels;
 
@@ -119,6 +121,14 @@ export class Boden {
       dazu(start - 30 + z(1) * (this.weg.ende - start + 95), -(12 + z(2) * 48), 3 + z(3) ** 2 * 7, 1.1 + z(4) * 0.9, i + 300, true);
     }
     return liste;
+  }
+
+  /** Wie tief es am Rand des Felsens auf der Talseite hinuntergeht */
+  haengt(f) {
+    const mitte = this.hoehe(f.x, f.z), r = f.groesse * 0.95;
+    let tief = 0;
+    for (let i = 0; i < 8; i++) tief = Math.max(tief, mitte - this.hoehe(f.x + Math.cos(i * 0.785) * r, f.z + Math.sin(i * 0.785) * r));
+    return tief;
   }
 
   haeufeSchnee() {
@@ -201,6 +211,8 @@ export class Boden {
       }
       return k;
     };
+    /** Sonne an einem beliebigen Ort, z. B. auf dem Eis */
+    this.sonneAn = (x, y, z) => { const s = strahl(x, y, z); return s > 0 ? s * hinterFels(x, y, z) : 0; };
     const RICHT = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]);
     for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k++) {
       const x = X[i], z = Z[j], y = H[k] + 0.12;

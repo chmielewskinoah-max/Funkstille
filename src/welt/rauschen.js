@@ -46,6 +46,27 @@ export function kanten(x, y, n = 5) {
   return summe / gesamt;
 }
 
+/**
+ * Bruchstücke: teilt die Fläche in unregelmäßige Stücke.
+ * aus.f1 = Abstand zur Mitte des Stücks, aus.f2 = zum nächsten Nachbarn (f2 - f1 klein = am Rand),
+ * dx, dy = Lage im Stück, a, b, c = drei Zufallszahlen, die im ganzen Stück gleich sind
+ */
+export function zellen(x, y, aus, taktX = 0, taktY = 0) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  let f1 = 9, f2 = 9, mx = 0, my = 0;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    let hx = xi + i, hy = yi + j;
+    const cx = hx, cy = hy;
+    if (taktX) hx = ((hx % taktX) + taktX) % taktX;
+    if (taktY) hy = ((hy % taktY) + taktY) % taktY;
+    const dx = x - cx - 0.08 - 0.84 * wuerfel(hx, hy), dy = y - cy - 0.08 - 0.84 * wuerfel(hx + 57, hy + 113), d = Math.sqrt(dx * dx + dy * dy);
+    if (d < f1) { f2 = f1; f1 = d; aus.dx = dx; aus.dy = dy; mx = hx; my = hy; } else if (d < f2) f2 = d;
+  }
+  aus.f1 = f1; aus.f2 = f2;
+  aus.a = wuerfel(mx + 7, my + 31); aus.b = wuerfel(mx + 91, my + 5); aus.c = wuerfel(mx + 23, my + 77);
+  return aus;
+}
+
 export const weich = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -71,6 +92,9 @@ export function rauschTextur(groesse = 256) {
       daten[i * 4 + 3] = klemme((h[i] - 0.2) / 0.6 * 255);
     }
   }
+  return alsTextur(daten, n);
+}
+function alsTextur(daten, n) {
   const t = new DataTexture(daten, n, n, RGBAFormat);
   t.wrapS = t.wrapT = RepeatWrapping;
   t.magFilter = LinearFilter;
@@ -79,4 +103,38 @@ export function rauschTextur(groesse = 256) {
   t.anisotropy = 4;
   t.needsUpdate = true;
   return t;
+}
+
+/**
+ * Nahtloses Felsmuster aus kantigen Bruchflächen.
+ * R, G = Neigung, B = Risse (dunkel = Riss), A = wie weit das Stück vorsteht
+ */
+export function felsTextur(n = 512) {
+  const h = new Float32Array(n * n), riss = new Float32Array(n * n), daten = new Uint8Array(n * n * 4), z = {};
+  // Drei Größen von Bruchstücken, breiter als hoch: [Stücke quer, Stücke hoch, Stärke, Rissbreite]
+  const LAGEN = [[3, 4, 0.46, 0.06], [7, 10, 0.27, 0.06], [16, 24, 0.15, 0.09]];
+  for (let y = 0, k = 0; y < n; y++) for (let x = 0; x < n; x++, k++) {
+    const u = x / n, v = y / n;
+    const wu = (schichten(u * 5, v * 5, 2, 5) - 0.5) * 0.10, wv = wu * 0.7 + (rauschen(u * 3, v * 3, 3) - 0.5) * 0.10, wo = rauschen(u * 6, v * 6, 6) * 0.6;
+    let hoch = 0, r = 1;
+    for (const [a, b, s, breit] of LAGEN) {
+      zellen((u + wu) * a, (v + wv) * b, z, a, b);
+      hoch += s * (z.a + (z.dx * (z.b - 0.5) + z.dy * (z.c - 0.5)) * 1.7);
+      // Nicht jede Kante ist ein Riss, sonst sieht es aus wie ein Netz
+      r = Math.min(r, 1 - (1 - weich(0, breit, z.f2 - z.f1)) * weich(0.55, 0.85, wo + z.b * 0.5) * (0.4 + s));
+    }
+    h[k] = hoch + (schichten(u * 24, v * 24, 3, 24) - 0.5) * 0.22; riss[k] = r;
+  }
+  // Kanten etwas abrunden, sonst werden daraus dünne schwarze Striche
+  const weicher = (f) => { for (const [ax, ay] of [[1, 0], [0, 1], [1, 0], [0, 1]]) { const g = f.slice(); for (let y = 0, k = 0; y < n; y++) for (let x = 0; x < n; x++, k++) f[k] = (g[k] * 2 + g[((y + ay) % n) * n + (x + ax) % n] + g[((y - ay + n) % n) * n + (x - ax + n) % n]) / 4; } };
+  weicher(h); weicher(h); weicher(riss);
+  let min = 9, max = -9; for (const w of h) { min = Math.min(min, w); max = Math.max(max, w); }
+  const klemme = (w) => Math.max(0, Math.min(255, Math.round(w)));
+  for (let y = 0, k = 0; y < n; y++) for (let x = 0; x < n; x++, k++) {
+    const dx = h[y * n + (x + 1) % n] - h[y * n + (x + n - 1) % n], dy = h[((y + 1) % n) * n + x] - h[((y + n - 1) % n) * n + x];
+    const sanft = (d) => 127.5 - 127 * d * 9 / (1 + Math.abs(d * 9));
+    daten[k * 4] = klemme(sanft(dx)); daten[k * 4 + 1] = klemme(sanft(dy));
+    daten[k * 4 + 2] = klemme(riss[k] * 255); daten[k * 4 + 3] = klemme((h[k] - min) / (max - min) * 255);
+  }
+  return alsTextur(daten, n);
 }

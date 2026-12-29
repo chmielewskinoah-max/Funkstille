@@ -4,6 +4,7 @@ import * as THREE from '../lib/three.module.js';
 const glatt = (rate, dt) => 1 - Math.exp(-rate * dt);
 const winkel = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const RUECKKEHR_NACH = 1.6; // Sekunden, bis die Kamera wieder nach vorn schwenkt
+const UMGEDREHT = 2.2;      // ab hier (rund 125 Grad) schaut man zurück: dann bleibt die Kamera hinten
 
 export class SpielKamera {
   constructor(weg, boden) {
@@ -26,9 +27,9 @@ export class SpielKamera {
     this.abstand = null;
   }
 
-  /** Von Mara aus zu einem Punkt ein Stück voraus – so zeigt die Kamera nebenbei, wo es weitergeht */
-  wegBlick(figur) {
-    this.weg.bei(figur.s + 10, this.v);
+  /** Von Mara aus zu einem Punkt ein Stück voraus (oder zurück) – so zeigt die Kamera nebenbei, wo es weitergeht */
+  wegBlick(figur, weit = 10) {
+    this.weg.bei(figur.s + weit, this.v);
     return Math.atan2(this.v.x - figur.ort.x, this.v.z - figur.ort.z);
   }
 
@@ -54,12 +55,13 @@ export class SpielKamera {
 
     // Umschauen; beim Gehen schwenkt die Kamera nach kurzer Zeit zurück
     if (eingabe.blickX || eingabe.blickY) {
-      this.dreh = Math.max(-2.6, Math.min(2.6, this.dreh - eingabe.blickX * werte.blickTempo));
-      this.neig = Math.max(-0.5, Math.min(0.75, this.neig + eingabe.blickY * werte.blickTempo));
+      this.dreh = winkel(this.dreh - eingabe.blickX * werte.blickTempo); // ohne Anschlag, rundherum
+      this.neig = Math.max(-0.6, Math.min(1.0, this.neig + eingabe.blickY * werte.blickTempo));
       this.ruhe = 0;
     } else this.ruhe += dt;
     if (this.ruhe > RUECKKEHR_NACH && figur.tempo > 0.4) {
-      this.dreh -= this.dreh * glatt(1.6, dt);
+      const zurueck = Math.abs(this.dreh) > UMGEDREHT ? winkel(this.wegBlick(figur, -10) - this.blick) : 0;
+      this.dreh = winkel(this.dreh + winkel(zurueck - this.dreh) * glatt(1.6, dt));
       this.neig -= this.neig * glatt(1.6, dt);
     }
 
