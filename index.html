@@ -67,6 +67,16 @@ h1 { font: 600 clamp(64px, 10vw, 132px)/.86 'Barlow Condensed', Barlow, sans-ser
 .tafel h1, .tafel h2 { text-shadow: 0 2px 34px rgb(24 34 45 / .45); }
 .tafel .klein { margin: 18px 0 0; color: #dbe4ec; font-size: 16px; }
 .tafel button { min-width: 170px; min-height: 56px; font-size: 20px; }
+#version { position: fixed; right: calc(var(--r) + 1vw); bottom: calc(var(--u) + 5vh); max-width: 330px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; pointer-events: none; }
+#version p { margin: 0; font-weight: 500; font-size: 16px; line-height: 1.3; text-shadow: 0 1px 10px rgb(24 34 45 / .8); }
+#version #versionneu { color: #ffd37a; }
+#version button { pointer-events: auto; min-height: 44px; padding: 0 16px; font-size: 16px; background: rgb(24 34 45 / .55); }
+#version button.neu { background: var(--ocker); color: var(--nacht); }
+body:not([data-lage=titel]) #version, body.menue-offen #version { display: none; }
+/* kleine Bildschirme: oben statt unten rechts */
+@media (max-width: 760px) { #version { top: calc(var(--o) + 64px); bottom: auto; } }
+@media (max-width: 760px) and (orientation: portrait) and (pointer: coarse) { #version { top: calc(var(--o) + 140px); } }
+@media (max-height: 520px) and (orientation: landscape) { #version { top: calc(var(--o) + 60px); bottom: auto; } }
 #ende { max-width: min(380px, 80vw); }
 #quer { display: none; }
 @media (orientation: portrait) and (pointer: coarse) {
@@ -102,7 +112,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 #betrachter .zurueck { position: absolute; top: var(--o); right: var(--r); }
 #betrachter button[aria-pressed=true] { background: var(--schnee); color: var(--nacht); }
 #betrachter.laedt .wahl { opacity: .5; }
-body.mara-ansehen :is(#rand, #joystick, #titelbild, #ende, #menueknopf, #menue, #quer) { display: none !important; }
+body.mara-ansehen :is(#rand, #version, #joystick, #titelbild, #ende, #menueknopf, #menue, #quer) { display: none !important; }
 .tafel button + button { margin-left: 10px; }
 #menue footer .breit { grid-column: 1 / -1; }
 @media (max-width: 480px) { .tafel button + button { margin: 10px 0 0; } .zeile { grid-template-columns: minmax(0, 1fr) 110px 62px; gap: 10px; } #menue { padding-left: 16px; } }
@@ -140,6 +150,12 @@ body.mara-ansehen :is(#rand, #joystick, #titelbild, #ende, #menueknopf, #menue, 
   <button id="maraknopf" type="button" data-text="mara" hidden>Mara ansehen</button>
   <p class="klein" data-text="bedienungTouch">Links wischen: gehen. Rechts wischen: umschauen.</p>
   <p id="alsapp" class="klein" data-text="alsApp" hidden></p>
+</div>
+
+<div id="version">
+  <p id="versiontext"></p>
+  <p id="versionneu" hidden></p>
+  <button id="updateknopf" type="button" hidden></button>
 </div>
 
 <div id="ende" class="tafel" hidden>

@@ -1,7 +1,8 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = '5a5678e';
+const VERSION = '661416b';
+const INFO = { nummer: '1.02', neues: 'Versionsanzeige, Update-Knopf' };
 const DATEIEN = {
   'einstellungen.js': 'ebc2890a6697',
   'figur/auge.webp': '163ea68c0d21',
@@ -23,7 +24,7 @@ const DATEIEN = {
   'icons/icon-180.png': '5fa63dfd2fe4',
   'icons/icon-192.png': '93fcd53b554b',
   'icons/icon-512.png': '47732114235a',
-  'index.html': '89428e1a51c2',
+  'index.html': 'd875a058472f',
   'level/level1.js': '960031ec536c',
   'lib/BufferGeometryUtils.js': '319782169ed4',
   'lib/GLTFLoader.js': '7bbda9f3af9b',
@@ -35,10 +36,11 @@ const DATEIEN = {
   'lib/three.core.js': '613e370f7663',
   'lib/three.module.js': '104f56145899',
   'manifest.json': '7f25fa2550cb',
+  'neuigkeiten.js': '057a3d64fe21',
   'src/anzeige/betrachter.js': '8940fe2712a1',
   'src/anzeige/leistung.js': '4fd4f8228913',
   'src/anzeige/menue.js': 'fce8edd7a342',
-  'src/app.js': '210728fcdada',
+  'src/app.js': '88d9b80208ab',
   'src/boden.js': '234122f252b9',
   'src/eingabe.js': '1c8323e931c5',
   'src/figur/bewegung.js': 'b791ea7e1dbf',
@@ -48,7 +50,7 @@ const DATEIEN = {
   'src/figur/steuerung.js': '8dc8757906cc',
   'src/figur/stoffe.js': 'b835d99da0f7',
   'src/kamera.js': 'dc1303a51d38',
-  'src/main.js': '202429711408',
+  'src/main.js': '0cf25b4cad67',
   'src/speicher.js': 'bf75f78b31b9',
   'src/weg.js': '9c2c3197f1cd',
   'src/welt/atmosphaere.js': '8d1e17057e7d',
@@ -58,8 +60,8 @@ const DATEIEN = {
   'src/welt/rauschen.js': '29b3d9cc134c',
   'src/welt/spuren.js': '7ca620fc3acf',
   'src/welt/wetter.js': 'e972fa688cdb',
-  'texte.js': 'aae385f77580',
-  'src/version.js': '68e2762ef498',
+  'texte.js': 'adf9b55c102e',
+  'src/version.js': 'f4d8ab59eb9c',
 };
 /* LISTE-ENDE */
 
@@ -93,7 +95,10 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith(VORNAME) && k !== SPEICHER) await caches.delete(k);
 })()));
 
-self.addEventListener('message', (e) => { if (e.data === 'uebernehmen') self.skipWaiting(); });
+self.addEventListener('message', (e) => {
+  if (e.data === 'uebernehmen') self.skipWaiting();
+  if (e.data === 'info') e.ports[0]?.postMessage(INFO); // für den Update-Knopf
+});
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;

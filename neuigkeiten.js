@@ -1,0 +1,11 @@
+// ============================================================
+//  VERSION – steht auf dem Titelbild und am Update-Knopf
+// ============================================================
+//  Bei jeder Änderung oben eine neue Zeile einfügen. Die oberste zählt.
+//  Danach wie immer: node werkzeuge/app-bauen.mjs
+// ============================================================
+export const NEUIGKEITEN = [
+  { version: '1.02', text: 'Versionsanzeige, Update-Knopf' },
+  { version: '1.01', text: 'Neues Gesicht, offene Haare' },
+  { version: '1.00', text: 'Mara, Schneegrat, App' },
+];

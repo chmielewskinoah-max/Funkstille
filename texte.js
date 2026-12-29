@@ -14,6 +14,16 @@ export const TEXTE = {
   bedienungController: 'Linker Stick: gehen. Rechter Stick: umschauen. Menü-Taste: Einstellungen.',
   alsApp: 'Als App spielen: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.',
   neueVersion: 'Neue Version wird geladen …',
+
+  version: 'Version',
+  updateBereit: 'Nach Update suchen',
+  updateSucht: 'Suche …',
+  updateLaedt: 'Update wird geladen …',
+  updateAktuell: 'Alles aktuell',
+  updateOffline: 'Kein Internet',
+  updateNeu: 'Jetzt aktualisieren',
+  updateDa: 'Neu:',
+
   querformat: 'Dreh dein iPad ins Querformat, dann siehst du mehr.',
 
   mara: 'Mara ansehen',

@@ -272,6 +272,16 @@ async function teilApp() {
     await seite.reload();
     await seite.waitForFunction(() => window.spiel && document.title === 'Neu', null, { timeout: 25000 });
     pruefe('Neue Version kommt beim nächsten Öffnen von selbst', true);
+    // Noch eine Version: diesmal mit dem Knopf auf dem Titelbild
+    const neu = join(kopie, 'neuigkeiten.js'), knopf = () => seite.evaluate(() => document.getElementById('updateknopf').click());
+    const steht = (t) => seite.waitForFunction((t) => document.getElementById('version').textContent.includes(t), t, { timeout: 20000 });
+    await steht('Nach Update suchen'); await knopf(); await steht('Alles aktuell');
+    pruefe('Update-Knopf meldet „Alles aktuell“', true);
+    writeFileSync(neu, readFileSync(neu, 'utf8').replace(/version: '[^']+', text: '[^']+'/, "version: '9.99', text: 'Testupdate'")); baue(kopie);
+    await knopf(); await steht('Neu: 9.99 – Testupdate');
+    pruefe('Update-Knopf zeigt neue Version mit Beschreibung', true);
+    await knopf(); await steht('Version 9.99 – Testupdate'); await bereit();
+    pruefe('Update-Knopf startet die neue Version', await seite.evaluate(() => document.getElementById('versionneu').hidden));
     const speicher = await seite.evaluate(() => caches.keys());
     pruefe('Alte Version aufgeräumt, andere Spiele unberührt', speicher.length === 2 && speicher.includes('fremdes-spiel'), speicher.join(', '));
   } catch (e) { pruefe('App-Test lief durch', false, e.message); }

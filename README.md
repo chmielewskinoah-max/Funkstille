@@ -11,8 +11,8 @@ Story: [STORY.md](STORY.md) · Plan und Stand: [PLAN.md](PLAN.md)
 2. Auf **Teilen** tippen, dann **Zum Home-Bildschirm**.
 3. Das Spiel über das neue Symbol starten. Nach dem ersten Laden läuft es auch ohne Internet.
 
-Updates kommen von selbst: Das Spiel lädt neue Versionen im Hintergrund und wechselt nur auf dem Titelbild,
-nie mitten im Spiel. Welche Version läuft, steht oben im Einstellungsmenü.
+Auf dem Titelbild stehen Version und letzte Änderung. Neue Versionen lädt das Spiel im Hintergrund. Dann wird der
+Knopf daneben gelb: **Jetzt aktualisieren**. Ohne Antippen wechselt es beim nächsten Öffnen, nie mitten im Spiel.
 
 ## Was möchtest du ändern?
 
@@ -55,9 +55,10 @@ Automatischer Test: `node werkzeuge/test.mjs` (braucht Playwright).
 
 ## Neue Version hochladen
 
-1. `node werkzeuge/app-bauen.mjs` ausführen. Ohne diesen Befehl bekommen installierte Apps die Änderung nicht.
-2. `node werkzeuge/test.mjs` ausführen.
-3. In den Zweig `main` hochladen. GitHub Pages stellt die Version danach online.
+1. In `neuigkeiten.js` oben eine neue Zeile mit Nummer und kurzer Beschreibung einfügen.
+2. `node werkzeuge/app-bauen.mjs` ausführen. Ohne diesen Befehl bekommen installierte Apps die Änderung nicht.
+3. `node werkzeuge/test.mjs` ausführen.
+4. In den Zweig `main` hochladen. GitHub Pages stellt die Version danach online.
 
 ## Lizenzen
 

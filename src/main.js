@@ -18,7 +18,7 @@ import { Menue } from './anzeige/menue.js';
 import { Betrachter } from './anzeige/betrachter.js';
 import { Leistung } from './anzeige/leistung.js';
 import { starteApp, inSafariStattApp } from './app.js';
-import { VERSION } from './version.js';
+import { VERSION, NUMMER, NEUES } from './version.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -143,7 +143,7 @@ function schleife(jetzt) {
   if (menue.offen && infoZeit > 300) {
     infoZeit = 0;
     const i = bild.info.render, dichte = bild.getPixelRatio().toFixed(2).replace('.', ',');
-    menue.setzeInfo(`${eingabe.controller ? TEXTE.controllerAn : TEXTE.controllerAus} · ${leistung.fps} FPS · Schärfe ${dichte} · ${Math.round(i.triangles / 1000)} Tsd. Dreiecke · Bild ${innerWidth}×${$('bild').clientHeight}, Fenster ${innerHeight}, Seite ${document.documentElement.offsetHeight}, Bildschirm ${screen.width}×${screen.height}, App ${navigator.standalone ? 'ja' : 'nein'} · Version ${VERSION}`);
+    menue.setzeInfo(`${eingabe.controller ? TEXTE.controllerAn : TEXTE.controllerAus} · ${leistung.fps} FPS · Schärfe ${dichte} · ${Math.round(i.triangles / 1000)} Tsd. Dreiecke · Bild ${innerWidth}×${$('bild').clientHeight}, Fenster ${innerHeight}, Seite ${document.documentElement.offsetHeight}, Bildschirm ${screen.width}×${screen.height}, App ${navigator.standalone ? 'ja' : 'nein'} · Version ${NUMMER} (${VERSION})`);
   }
   document.body.classList.toggle('controller', eingabe.controller);
 }
@@ -160,10 +160,26 @@ $('start').textContent = TEXTE.start;
 $('maraknopf').hidden = false;
 $('alsapp').hidden = !inSafariStattApp();
 bild.setAnimationLoop(schleife);
-starteApp({
+// ---------- Version und Update-Knopf auf dem Titelbild ----------
+$('versiontext').textContent = `${TEXTE.version} ${NUMMER} – ${NEUES}`;
+let knopfUhr = 0;
+const zeigeUpdate = (stand, neu) => {
+  const knopf = $('updateknopf');
+  clearTimeout(knopfUhr);
+  knopf.hidden = false;
+  knopf.disabled = stand === 'sucht' || stand === 'laedt';
+  knopf.classList.toggle('neu', stand === 'neu');
+  knopf.textContent = TEXTE[`update${stand[0].toUpperCase()}${stand.slice(1)}`];
+  $('versionneu').hidden = stand !== 'neu' || !neu;
+  if (stand === 'neu' && neu) $('versionneu').textContent = `${TEXTE.updateDa} ${neu.nummer} – ${neu.neues}`;
+  if (stand === 'aktuell' || stand === 'offline') knopfUhr = setTimeout(() => zeigeUpdate('bereit'), 3000);
+};
+const app = starteApp({
+  beiStand: zeigeUpdate,
   darfNeuLaden: () => lage === 'titel' && !menue.offen && !betrachter.offen,
-  vorNeuladen: () => { $('start').disabled = true; $('start').textContent = TEXTE.neueVersion; },
+  vorNeuladen: () => { $('start').disabled = true; $('start').textContent = TEXTE.neueVersion; $('updateknopf').disabled = true; },
 });
+$('updateknopf').addEventListener('click', async () => (await app)?.knopf());
 
 // Für automatische Tests
 window.spiel = { steuerung, kamera, wetter, weg, boden, werte, eingabe, menue, bild, leistung, szene, schritt, mara, betrachter, get lage() { return lage; } };
