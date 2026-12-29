@@ -3,7 +3,10 @@ import * as THREE from '../../lib/three.module.js';
 import { mitAtmosphaere } from '../welt/atmosphaere.js';
 
 const FARBE = 0x7d1c18;
-const LUFT_SEIL = 0.020, LUFT_STOFF = 0.009; // Abstand zur Jacke in Metern: Seilpunkte, Stoff
+// Zahlen zum Ändern, Längen in Metern
+const LAENGE = 0.66, BREITE = 0.116;    // so groß ist das Schalende
+const FALTEN = 0.014;                   // wie tief die Längsfalten sind
+const ABSTAND = 0.018;                  // so weit liegt der Stoff über der Jacke (Mitte des Stoffs, Falten brauchen Platz)
 
 /** Bild für den Stoff: gestrickte Rippen, unten Fransen */
 function strick() {
@@ -19,19 +22,33 @@ function strick() {
   return t;
 }
 
-const SPALTEN = 9; // Punkte quer über den Stoff
+const N = 13, K = 3;                    // Tuch zum Rechnen: 13 Reihen mit je 3 Punkten (links, Mitte, rechts)
+const FEIN = 3, REIHEN = (N - 1) * FEIN + 1, SPALTEN = 9; // sichtbarer Stoff: feiner, dazwischen rund weitergeführt
+const GLIED = LAENGE / (N - 1);
+const halb = (i) => BREITE / 2 * (0.42 + 0.58 * Math.min(1, i / (N - 1) * 2.2)); // halbe Breite je Reihe: oben gerafft
 
-/** Ein loses Schalende, das im Wind weht (einfache Seil-Simulation) */
+/** Ein loses Schalende als kleines Tuch: Punkte, die durch Fäden verbunden sind (längs, quer, schräg) */
 export class Schal {
   constructor(farbe = FARBE) {
-    this.n = 13; this.glied = 0.055; this.breite = 0.058;
-    this.p = Array.from({ length: this.n }, () => new THREE.Vector3());
-    this.alt = this.p.map((v) => v.clone());
-    // Stoff: SPALTEN Punkte quer (in Falten gelegt), zwischen den Seilpunkten rund weitergeführt
-    this.reihen = (this.n - 1) * 2 + 1;
-    const anzahl = this.reihen * SPALTEN, geo = new THREE.BufferGeometry(), index = [], uv = new Float32Array(anzahl * 2);
-    for (let i = 0; i < this.reihen; i++) for (let j = 0; j < SPALTEN; j++) {
-      const k = i * SPALTEN + j; uv[k * 2] = j / (SPALTEN - 1); uv[k * 2 + 1] = i / (this.reihen - 1);
+    this.p = Array.from({ length: N * K }, () => new THREE.Vector3()); // wo die Punkte sind
+    this.alt = this.p.map((v) => v.clone());                           // wo sie einen Rechenschritt vorher waren
+    this.seite = this.p.map((v) => v.clone());                         // auf welcher Seite von Mara sie zuletzt lagen (0 = weit weg)
+    // Fäden: von, bis, Länge, Kraft, nurDruck (hält nur auseinander, damit der Stoff nicht scharf knickt)
+    const f = this.faeden = [], faden = (a, b, l, kraft, nurDruck = false) => f.push({ a, b, l, kraft, nurDruck, fa: a < K ? 0 : 1, fb: b < K ? 0 : 1 });
+    for (let i = 0; i < N; i++) for (let j = 0; j < K; j++) {
+      const k = i * K + j, h = halb(i);
+      if (i && j < K - 1) faden(k, k + 1, h, 1);
+      if (i && j === 0) faden(k, k + 2, h * 2, 0.6);
+      if (i < N - 1) {
+        faden(k, k + K, Math.hypot(GLIED, (halb(i + 1) - h) * (j - 1)), 1);
+        if (j < K - 1) { faden(k, k + K + 1, Math.hypot(GLIED, halb(i + 1) * j + h * (1 - j)), 0.4); faden(k + 1, k + K, Math.hypot(GLIED, h * j + halb(i + 1) * (1 - j)), 0.4); }
+      }
+      if (i < N - 2) faden(k, k + 2 * K, GLIED * 1.88, 0.35, true);
+    }
+
+    const anzahl = REIHEN * SPALTEN, geo = new THREE.BufferGeometry(), index = [], uv = new Float32Array(anzahl * 2);
+    for (let i = 0; i < REIHEN; i++) for (let j = 0; j < SPALTEN; j++) {
+      const k = i * SPALTEN + j; uv[k * 2] = j / (SPALTEN - 1); uv[k * 2 + 1] = i / (REIHEN - 1);
       if (i && j) index.push(k - SPALTEN - 1, k - SPALTEN, k - 1, k - SPALTEN, k, k - 1);
     }
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(anzahl * 3), 3).setUsage(THREE.DynamicDrawUsage));
@@ -39,63 +56,99 @@ export class Schal {
     const m = mitAtmosphaere(new THREE.MeshLambertMaterial({ color: farbe, map: strick(), alphaTest: 0.5, side: THREE.DoubleSide }), { art: 'figur', staub: 0.25 });
     this.netz = new THREE.Mesh(geo, m);
     this.netz.castShadow = true; this.netz.frustumCulled = false; this.netz.name = 'schal';
-    this.quer = new THREE.Vector3(); this.r = new THREE.Vector3(); this.v = new THREE.Vector3(); this.dick = new THREE.Vector3(); this.weg = new THREE.Vector3(0, 0, 1); this.t = new THREE.Vector3(); this.w = new THREE.Vector3(); this.rest = 0;
+    const V = () => new THREE.Vector3();
+    this.r = V(); this.weg = V(); this.v = V(); this.l = V(); this.m = V(); this.o = V(); this.quer = V(); this.laengs = V(); this.dick = V(); this.wehen = 0; this.klemmt = 0; this.naehe = new Float32Array(N * K); this.schritt = 1 / 120;
   }
 
-  /** neu hinlegen: vor Mara, damit er nicht in ihr steckt */
+  /** erste Reihe: steckt unter dem Kragen fest. anker = Object3D, seine x-Achse läuft am Kragen entlang */
+  haltFest(anker) { for (let j = 0; j < K; j++) this.p[j].set((j - 1) * halb(0), 0, 0).applyMatrix4(anker.matrixWorld); }
+
+  /** neu hinlegen: hängt vor Mara, damit er nicht in ihr steckt */
   legen(anker, blick = 0) {
-    this.p.forEach((v, i) => { const vor = 0.17 * Math.min(1, i / 3); v.set(anker.x + Math.sin(blick) * vor, anker.y - i * this.glied * 0.9, anker.z + Math.cos(blick) * vor); this.alt[i].copy(v); });
+    this.haltFest(anker); const { p, m } = this, mitte = m.copy(p[1]), x = Math.sin(blick), z = Math.cos(blick);
+    for (let i = 1; i < N; i++) for (let j = 0; j < K; j++) {
+      const vor = 0.17 * Math.min(1, i / 3), seite = (1 - j) * halb(i);
+      p[i * K + j].set(mitte.x + x * vor + z * seite, mitte.y - i * GLIED * 0.9, mitte.z + z * vor - x * seite);
+    }
+    p.forEach((v, k) => { this.alt[k].copy(v); this.seite[k].set(0, 0, 0); });
   }
 
   /** feld = Koerperfeld (oder null): der Schal legt sich außen an Mara und ihren Rucksack an */
   aktualisiere(dt, anker, wind, zeit, feld, blick) {
-    if (this.p[0].distanceToSquared(anker) > 4) this.legen(anker, blick);
-    this.rest = Math.min(this.rest + dt, 0.05);
-    const H = 1 / 90;
-    while (this.rest >= H) {
-      this.rest -= H;
-      for (let i = 1; i < this.n; i++) {
-        const v = this.p[i], a = this.alt[i], w = i / this.n;
-        const flattern = Math.sin(zeit * 8.3 - i * 0.75) * 0.6 + Math.sin(zeit * 14.1 - i * 1.3) * 0.4;
-        const seitlich = Math.sin(zeit * 9.7 - i * 0.85 + 1) * wind.tempo * 2.6 * w;
-        const kraft = wind.tempo * (0.9 + 0.45 * flattern);
-        const vx = (v.x - a.x) * 0.955, vy = (v.y - a.y) * 0.955, vz = (v.z - a.z) * 0.955;
-        a.copy(v);
-        v.x += vx + (wind.richtung.x * kraft * 1.9 - wind.richtung.z * seitlich) * H * H;
-        v.y += vy + (-9.8 + kraft * 0.45 + flattern * wind.tempo * 2.4 * w) * H * H;
-        v.z += vz + (wind.richtung.z * kraft * 1.9 + wind.richtung.x * seitlich) * H * H;
-      }
-      this.p[0].copy(anker);
-      for (let k = 0; k < 6; k++) for (let i = 1; i < this.n; i++) {
-        const a = this.p[i - 1], b = this.p[i];
-        this.r.subVectors(b, a);
-        const l = this.r.length() || 1e-4, f = (l - this.glied) / l;
-        if (i === 1) b.addScaledVector(this.r, -f);
-        else { a.addScaledVector(this.r, f * 0.5); b.addScaledVector(this.r, -f * 0.5); }
-      }
-      this.p[0].copy(anker);
-      if (feld) for (let i = 1; i < this.n; i++) {
-        const v = this.p[i], tief = LUFT_SEIL - feld.abstand(v, this.weg); if (tief <= 0) continue;
-        v.addScaledVector(this.weg, Math.min(tief, 0.03)); this.alt[i].lerp(v, 0.25); // Stoff rutscht nicht wie auf Eis
+    if (this.p[1].distanceToSquared(this.m.setFromMatrixPosition(anker.matrixWorld)) > 4) this.legen(anker, blick);
+    // immer ganze Schritte je Bild, sonst ruckelt der Stoff
+    const schritte = Math.min(6, Math.max(1, Math.round(dt * 120))), h = Math.min(dt, 0.05) / schritte;
+    if (feld) this.nimmMit(feld);
+    if (h > 0) for (let s = 0; s < schritte; s++) this.rechne(h, anker, wind, zeit + h * s, feld);
+    // Auffangnetz: hat sich der Stoff doch einmal verhakt und ist lange überdehnt, wird er neu hingelegt
+    let lang = 0; for (let k = K + 1; k < N * K; k += K) lang = Math.max(lang, this.p[k].distanceTo(this.p[k - K]));
+    this.klemmt = lang > GLIED * 1.8 ? this.klemmt + dt : 0; if (this.klemmt > 0.25) { this.klemmt = 0; this.legen(anker, blick); }
+    this.zeige(feld, wind, dt);
+  }
+
+  /** wo der Stoff anliegt, bewegt er sich mit Mara mit (sonst dreht sie sich durch ihn hindurch) */
+  nimmMit(feld) {
+    const { p, alt, seite, r } = this, e = feld.mit.elements;
+    const sprung = e[0] + e[5] + e[10] < 2.75 || r.copy(p[1]).applyMatrix4(feld.mit).distanceTo(p[1]) > 0.5; // plötzlich umgesetzt oder umgedreht: alles mitnehmen
+    for (let k = K; k < N * K; k++) {
+      const mit = sprung ? 1 : this.naehe[k]; if (mit <= 0) continue;
+      r.copy(p[k]).applyMatrix4(feld.mit).sub(p[k]).multiplyScalar(mit); p[k].add(r); alt[k].add(r);
+      if (seite[k].lengthSq()) seite[k].transformDirection(feld.mit);
+    }
+  }
+
+  rechne(H, anker, wind, zeit, feld) {
+    const { p, alt, r, weg } = this, stark = Math.min(1, wind.tempo / 7), tempo = wind.tempo * stark; // bei wenig Wind hängt er ruhig
+    const bremse = (0.88 + 0.075 * stark) ** (H * 90) * H / this.schritt, hh = H * H, { x: wx, z: wz } = wind.richtung; this.schritt = H;
+    for (let i = 1; i < N; i++) {
+      const w = i / N, flattern = Math.sin(zeit * 8.3 - i * 0.75) * 0.6 + Math.sin(zeit * 14.1 - i * 1.3) * 0.4;
+      const seitlich = Math.sin(zeit * 9.7 - i * 0.85 + 1) * tempo * 2.6 * w, kraft = tempo * (0.9 + 0.45 * flattern) * 1.9;
+      const ax = (wx * kraft - wz * seitlich) * hh, ay = (-9.8 + tempo * (0.9 + 0.45 * flattern) * 0.45 + flattern * tempo * 2.4 * w) * hh, az = (wz * kraft + wx * seitlich) * hh;
+      for (let j = 0; j < K; j++) {
+        const v = p[i * K + j], a = alt[i * K + j], drall = 1 + (j - 1) * 0.10 * Math.sin(zeit * 6.1 - i * 0.6) * stark; // die Ränder flattern etwas versetzt
+        const vx = (v.x - a.x) * bremse, vy = (v.y - a.y) * bremse, vz = (v.z - a.z) * bremse; a.copy(v);
+        v.x += vx + ax * drall; v.y += vy + ay * drall; v.z += vz + az * drall;
       }
     }
-    const o = this.netz.geometry.attributes.position, { quer, r, v } = this;
-    for (let i = 0; i < this.reihen; i++) {
-      const u = i / 2, a = Math.floor(u), P = (k) => this.p[Math.min(this.n - 1, Math.max(0, k))];
-      if (u === a) v.copy(P(a)); else v.copy(P(a)).add(P(a + 1)).multiplyScalar(0.5625).addScaledVector(P(a - 1), -0.0625).addScaledVector(P(a + 2), -0.0625);
-      r.subVectors(P(a + 1), P(u === a ? a - 1 : a)).normalize();
-      // Breite steht senkrecht zum Verlauf und dreht sich beim Flattern etwas; nah an Mara liegt der Stoff flach an
-      const dreh = Math.sin(zeit * 7 - u * 0.7) * 0.45, d = feld ? feld.abstand(v, this.weg) : 1, liegt = Math.max(Math.abs(r.y) * 0.3, 1 - Math.max(0, d - 0.03) / 0.10);
-      const t = this.t.crossVectors(this.weg, r); if (t.y < 0 || (Math.abs(t.y) < 0.2 && t.dot(this.quer) < 0)) t.negate();
-      quer.set(-r.y * r.x + r.z * dreh, 1 - r.y * r.y + 0.02, -r.y * r.z - r.x * dreh); if (d < 0.13) quer.multiplyScalar(1 - Math.min(1, liegt)).addScaledVector(t, 2 * Math.min(1, liegt));
-      quer.addScaledVector(r, -quer.dot(r)).normalize();
-      this.dick.crossVectors(r, quer).normalize();
-      const l = u / (this.n - 1), b = this.breite * (0.32 + 0.68 * Math.min(1, l * 2.2)), falte = this.breite * (0.20 + 0.10 * l) * Math.min(1, 0.3 + l * 3.5), kragen = u > 0 ? 1 : 0; // nur die erste Reihe steckt unter dem Kragen
+    this.haltFest(anker);
+    for (let k = 0; k < 6; k++) for (const f of this.faeden) {
+      const g = f.fa + f.fb; if (!g) continue;
+      const a = p[f.a], b = p[f.b]; r.subVectors(b, a); const l = r.length() || 1e-5; if (f.nurDruck && l > f.l) continue;
+      const z = f.kraft * (l - f.l) / (l * g); if (f.fa) a.addScaledVector(r, z); if (f.fb) b.addScaledVector(r, -z);
+    }
+    if (feld) for (let k = K; k < N * K; k++) {
+      const v = p[k], a = alt[k], n = this.seite[k]; let tief = ABSTAND - feld.abstand(v, weg);
+      this.naehe[k] = Math.min(1, Math.max(0, 1 + (tief + 0.01) / 0.05)); // 1 = liegt an, 0 = weit weg
+      if (tief < -0.06) { n.set(0, 0, 0); continue; }
+      // Zeigt es plötzlich zur anderen Seite hinaus, ist der Punkt halb durch Hals oder Arm gerutscht: dorthin zurück, wo er herkam
+      if (n.dot(weg) < -0.3 && tief > ABSTAND) { weg.copy(n); tief = 0.03; } else n.lerp(weg, 0.3).normalize();
+      if (tief <= 0) continue;
+      v.addScaledVector(weg, Math.min(tief, 0.03));
+      // Reibung: auf der Jacke rutscht der Stoff kaum, und er federt nicht zurück
+      r.subVectors(v, a); const hinaus = r.dot(weg); r.addScaledVector(weg, -hinaus).multiplyScalar(0.55); a.copy(v).sub(r);
+    }
+  }
+
+  /** aus dem groben Tuch den sichtbaren Stoff machen: rund weiterführen und in Längsfalten legen */
+  zeige(feld, wind, dt) {
+    const o = this.netz.geometry.attributes.position, { p, l, m, o: re, v, weg, quer, laengs, dick } = this;
+    this.wehen += dt * Math.min(3, wind.tempo * 0.35) * Math.min(1, wind.tempo / 7); // die Falten wandern nur im Wind
+    const an = (ziel, i, t, j) => { // runde Kurve durch die Punkte einer Spalte (Catmull-Rom)
+      const P = (k) => p[Math.min(N - 1, Math.max(0, k)) * K + j], t2 = t * t, t3 = t2 * t;
+      return ziel.set(0, 0, 0).addScaledVector(P(i - 1), (-t3 + 2 * t2 - t) / 2).addScaledVector(P(i), (3 * t3 - 5 * t2 + 2) / 2).addScaledVector(P(i + 1), (-3 * t3 + 4 * t2 + t) / 2).addScaledVector(P(i + 2), (t3 - t2) / 2);
+    };
+    for (let i = 0; i < REIHEN; i++) {
+      const u = i / FEIN, a = Math.min(N - 2, Math.floor(u)), t = u - a, w = u / (N - 1);
+      an(l, a, t, 0); an(m, a, t, 1); an(re, a, t, 2);
+      quer.subVectors(re, l).multiplyScalar(0.5); laengs.subVectors(p[(a + 1) * K + 1], p[a * K + 1]); dick.crossVectors(laengs, quer).normalize();
+      // unten = 0 am Kragen (steckt flach darunter), 1 ab der fünften Reihe
+      l.add(re).multiplyScalar(0.5).sub(m); // so stark ist der Stoff quer gewölbt
+      const d = feld ? feld.abstand(m, weg) : 1, nah = Math.min(1, Math.max(0, 1 - (d - 0.02) / 0.08)), unten = Math.min(1, i / 5), falte = FALTEN * (1 - 0.3 * w) * (1 - 0.3 * nah) * unten, heben = nah * dick.dot(weg) * falte * 0.7;
       for (let j = 0; j < SPALTEN; j++) {
-        const q = (j / (SPALTEN - 1)) * 2 - 1, f = Math.sin(q * 5.2 + u * 0.35 + Math.sin(zeit * 3 - u * 0.5) * 0.4) * falte;
-        const w = this.w.copy(v).addScaledVector(quer, q * b).addScaledVector(this.dick, f);
-        if (feld && kragen > 0) { const tief = LUFT_STOFF + (Math.sin(q * 5.2 + u * 0.35) + 1) * 0.003 - feld.abstand(w, this.weg); if (tief > 0) w.addScaledVector(this.weg, tief * kragen); }
-        o.setXYZ(i * SPALTEN + j, w.x, w.y, w.z);
+        const q = (j / (SPALTEN - 1)) * 2 - 1, f = Math.sin(q * 5.2 + u * 0.35 + Math.sin(this.wehen - u * 0.5) * 0.4) * falte + heben;
+        v.copy(m).addScaledVector(quer, q).addScaledVector(l, q * q).addScaledVector(dick, f);
+        if (i && nah > 0) { const tief = 0.006 - 0.012 * (1 - unten) - feld.abstand(v, weg); if (tief > 0) v.addScaledVector(weg, tief); }
+        o.setXYZ(i * SPALTEN + j, v.x, v.y, v.z);
       }
     }
     o.needsUpdate = true;

@@ -293,21 +293,32 @@ rein('teile_hand', HANDS[0], HANDS[1], HANDS[2], None, HANDS[4], farbe=HANDS[3],
 rein('glas', *GLAS, None, np.tile(KOPF, (len(GLAS[0]), 1)), hohl=GLAS_RAND)
 for name, t_ in (('fell', FELL), ('haar_berg', STR)): rein(name, t_[0], t_[1], t_[2], t_[3], np.tile(KOPF, (len(t_[0]), 1)), hohl=np.broadcast_to(t_[4], len(t_[0])).copy(), farbe=np.stack([t_[5]/2, t_[6], t_[5]/2, np.ones(len(t_[0]))], 1)); print(name, len(t_[2]))
 g.speichere(AUS+'/berg.glb'); print(os.path.getsize(AUS+'/berg.glb')//1024, 'KB', round(time.time()-t0, 1), 's')
-# ---------- Abstandsfeld: wie weit ist ein Punkt von Oberkörper und Rucksack weg? Damit legt sich der Schal im Spiel an, statt hindurchzugehen ----------
-FEIN, GROB = .005, .02; LO = np.array([-.36, .84, -.44]); ZAHL = np.array([37, 42, 38]); nf = ((ZAHL-1)*4+1); voll = np.zeros(nf, bool)
+# ---------- Abstandsfeld: wie weit ist ein Punkt von Mara weg? Damit legt sich der Schal im Spiel an, statt hindurchzugehen ----------
+# Zwei Gitter: Oberkörper mit Rucksack (hängt am Brustkorb) und Kopf mit Kapuze (dreht sich mit dem Kopf). Arme und Beine rechnet das Spiel als Kapseln.
+import json; from scipy.spatial import ConvexHull
+FEIN, GROB = .005, .02
 # So steht Mara im Spiel (Arme hängen), nicht wie beim Bauen mit abgespreizten Armen; haltung.json = Lage jedes Knochens, gemessen im Spiel
-import json; LAGE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'haltung.json'))); LAGE = np.array([LAGE.get(n_, np.eye(4)[:3]) for n_ in NAMEN]); stelle = lambda p_, W_: np.einsum('nj,jab,nb->na', W_/W_.sum(1, keepdims=True), LAGE, np.c_[p_, np.ones(len(p_))]); qs, hqs = stelle(q, hW), stelle(hq, HANDS[4])
-for a_, t_ in ((qs, T2), (stelle(tp, tW), tT), (stelle(tz[0], tz[4]), tz[2]), (hqs, hT), (Pf, dreiecke(kopfF))):      # Kopf mit dazu, sonst ist die Jacke am Hals offen und gilt innen als leer
-    d_ = a_[t_]; k_ = np.ceil(max(np.linalg.norm(d_-np.roll(d_, 1, 1), axis=-1).max()/.004, 1)).astype(int); l_ = np.linalg.norm(d_-np.roll(d_, 1, 1), axis=-1).max(1)
-    for stufe_ in (4, 10, 24, 60):
-        m_ = (l_ > {4: 0, 10: .014, 24: .036, 60: .09}[stufe_]) & (l_ <= {4: .014, 10: .036, 24: .09, 60: 9}[stufe_])
+LAGE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'haltung.json'))); LAGE = np.array([LAGE.get(n_, np.eye(4)[:3]) for n_ in NAMEN]); stelle = lambda p_, W_: np.einsum('nj,jab,nb->na', W_/W_.sum(1, keepdims=True), LAGE, np.c_[p_, np.ones(len(p_))]); qs, hqs, tps = stelle(q, hW), stelle(hq, HANDS[4]), stelle(tp, tW)
+def fuelle(voll, lo, a_, t_):
+    """Dreiecke als Punkte in ein feines Gitter malen"""
+    nf = np.array(voll.shape); d_ = a_[t_]; l_ = np.linalg.norm(d_-np.roll(d_, 1, 1), axis=-1).max(1)
+    for stufe_, von, bis in ((4, 0, .014), (10, .014, .036), (24, .036, .09), (60, .09, 9)):
+        m_ = (l_ > von) & (l_ <= bis)
         if not m_.any(): continue
-        A, B = np.meshgrid(np.arange(stufe_+1), np.arange(stufe_+1), indexing='ij'); ok = A+B <= stufe_; A, B = A[ok]/stufe_, B[ok]/stufe_; pk = (d_[m_][:, None, 0]*(1-A-B)[None, :, None]+d_[m_][:, None, 1]*A[None, :, None]+d_[m_][:, None, 2]*B[None, :, None]).reshape(-1, 3); ix = np.round((pk-LO)/FEIN).astype(int); ix = ix[((ix >= 0) & (ix < nf)).all(1)]; voll[ix[:, 0], ix[:, 1], ix[:, 2]] = True
-dichtung = nd_.binary_dilation(voll, iterations=1); aussen, _ = nd_.label(~dichtung); rand_n = np.unique(np.concatenate([aussen[0].ravel(), aussen[-1].ravel(), aussen[:, :, 0].ravel(), aussen[:, :, -1].ravel()])); fest = ~np.isin(aussen, rand_n[rand_n > 0]); fest = nd_.binary_erosion(fest, iterations=1, border_value=1) | voll
-# Arme gehören nicht dazu: sie bewegen sich und werden im Spiel als Kapseln gerechnet
-X = LO+np.stack(np.meshgrid(*[np.arange(n_)*FEIN for n_ in nf], indexing='ij'), -1); f_i = np.argwhere(fest); f_p = LO+f_i*FEIN; _, n_i = cKDTree(np.concatenate([qs, hqs])).query(f_p, workers=-1); armw = np.concatenate([aermel, np.ones(len(hq))])[n_i]; weg_ = (armw > .55) & (np.abs(f_p[:, 0]) > .165) & (f_p[:, 1] < 1.38); fest[tuple(f_i[weg_].T)] = False
-fest = nd_.binary_dilation(fest, iterations=1)      # 5 mm Zugabe, damit auch dünne Riemen im groben Gitter nicht verloren gehen
-feld_ = np.where(fest, -nd_.distance_transform_edt(fest), nd_.distance_transform_edt(~fest))*FEIN; feld_ = nd_.gaussian_filter(feld_, 1.6)[::4, ::4, ::4]
-with open(AUS+'/berg-abstand.bin', 'wb') as f_: f_.write(np.array([*LO, GROB], '<f4').tobytes()+np.array(ZAHL, '<u4').tobytes()+np.array([*ANTENNE.ravel(), .011], '<f4').tobytes()+np.clip(np.round(feld_*1000), -127, 127).astype(np.int8).tobytes())      # Kopf, Antenne (zu dünn fürs Gitter), dann Millimeter
-arm_ = [(k_, np.percentile(np.linalg.norm(np.cross(q[i_]-ORT[a_], e(ORT[b_]-ORT[a_])), axis=1), 70).round(3)) for k_, a_, b_ in (('oberarm', 'oberarmL', 'unterarmL'), ('unterarm', 'unterarmL', 'handL')) for i_ in [np.where((hW[:, [NR[k_+'L'], NR[k_+'BL']]].sum(1) > .7))[0]]]; print('Abstandsfeld', feld_.shape, 'Kragenfuß links', (kragen(np.array([.22]), np.array([0.]))[0]).round(3), 'Armdicke', arm_, round(time.time()-t0, 1))
-mitte = feld_[tuple(np.round((np.array([0, 1.30, .02])-LO)/GROB).astype(int))]; print('Mitte des Oberkörpers', round(mitte*1000), 'mm'); assert mitte < -.06, 'Abstandsfeld ist innen hohl'
+        A, B = np.meshgrid(np.arange(stufe_+1), np.arange(stufe_+1), indexing='ij'); ok = A+B <= stufe_; A, B = A[ok]/stufe_, B[ok]/stufe_; pk = (d_[m_][:, None, 0]*(1-A-B)[None, :, None]+d_[m_][:, None, 1]*A[None, :, None]+d_[m_][:, None, 2]*B[None, :, None]).reshape(-1, 3); ix = np.round((pk-lo)/FEIN).astype(int); ix = ix[((ix >= 0) & (ix < nf)).all(1)]; voll[ix[:, 0], ix[:, 1], ix[:, 2]] = True
+def schliesse(f_, r_): r_ = r_/FEIN; dick_ = nd_.distance_transform_edt(~f_) <= r_; return f_ | (nd_.distance_transform_edt(dick_) > r_)      # Ritzen zumachen, in die kein Schal passt
+def abstand(f_): f_ = nd_.binary_dilation(f_, iterations=1); d_ = np.where(f_, -nd_.distance_transform_edt(f_), nd_.distance_transform_edt(~f_))*FEIN; return nd_.gaussian_filter(d_, 1.6)[::4, ::4, ::4]      # 5 mm Zugabe, damit auch dünne Riemen im groben Gitter nicht verloren gehen
+# Oberkörper
+LO1, N1 = np.array([-.36, .84, -.44]), np.array([37, 48, 38]); fest = np.zeros((N1-1)*4+1, bool)
+for a_, t_ in ((qs, T2), (tps, tT), (stelle(tz[0], tz[4]), tz[2]), (hqs, hT), (Pf, dreiecke(kopfF))): fuelle(fest, LO1, a_, t_)      # Kopf mit dazu, sonst ist die Jacke am Hals offen und gilt innen als leer
+aussen, _ = nd_.label(~nd_.binary_dilation(fest, iterations=1)); rand_n = np.unique(np.concatenate([aussen[0].ravel(), aussen[-1].ravel(), aussen[:, :, 0].ravel(), aussen[:, :, -1].ravel()])); fest |= nd_.binary_erosion(~np.isin(aussen, rand_n[rand_n > 0]), iterations=1, border_value=1); fest = schliesse(fest, .020)
+f_i = np.argwhere(fest); f_p = LO1+f_i*FEIN; baum_ = cKDTree(np.concatenate([qs, hqs, tps, Pf, stelle(tz[0], tz[4])])); n_i = baum_.query(f_p, workers=-1)[1]; armw = np.concatenate([aermel, np.ones(len(hq)), np.zeros(len(tp)+len(Pf)+len(tz[0]))])[n_i]; kopfw = np.concatenate([np.zeros(len(q)+len(hq)), tW[:, NR['kopf']], stufe(1.52, 1.60, Pf[:, 1]), tz[4][:, NR['kopf']]])[n_i]
+fest[tuple(f_i[((armw > .55) & (np.abs(f_p[:, 0]) > .165) & (f_p[:, 1] < 1.38)) | ((kopfw > .5) & (f_p[:, 1] > 1.58))].T)] = False; feld1 = abstand(fest)
+# Kopf: pralle Hülle um Kapuze, Gesicht und Brille, damit kein Stoff in die Kapuze weht
+kp = np.concatenate([tp[tW[:, NR['kopf']] > .5], Pf, GLAS[0]]); kp = kp[kp[:, 1] > 1.57]; LO2 = np.floor((kp.min(0)-.08)/GROB)*GROB; N2 = np.ceil((kp.max(0)+.08-LO2)/GROB).astype(int)+1; ax_ = [(LO2[i_]+np.arange((N2[i_]-1)*4+1)*FEIN).astype('f4') for i_ in range(3)]; hu = ConvexHull(kp).equations.astype('f4'); innen = np.full([len(a_) for a_ in ax_], -9., 'f4')
+for n_ in np.unique(hu.round(4), axis=0): np.maximum(innen, (ax_[0]*n_[0])[:, None, None]+(ax_[1]*n_[1])[None, :, None]+(ax_[2]*n_[2])[None, None]+n_[3], out=innen)
+feld2 = abstand(innen <= 0)
+GI = ((LO1, N1, feld1), (LO2, N2, feld2))
+with open(AUS+'/berg-abstand.bin', 'wb') as f_:      # Anzahl; je Gitter Ecke, Teilung, Zahl der Werte; Antenne (zu dünn fürs Gitter); dann Millimeter
+    f_.write(np.array([len(GI)], '<u4').tobytes()+b''.join(np.array([*l_, GROB], '<f4').tobytes()+np.array(n_, '<u4').tobytes() for l_, n_, _ in GI)+np.array([*ANTENNE.ravel(), .011], '<f4').tobytes()+b''.join(np.clip(np.round(d_*1000), -127, 127).astype(np.int8).tobytes() for *_, d_ in GI))
+mitte = [d_[tuple(np.round((np.array(p_)-l_)/GROB).astype(int))] for (l_, n_, d_), p_ in zip(GI, ([0, 1.30, .02], [0, 1.70, .02]))]; print('Abstandsfeld', [d_.shape for *_, d_ in GI], 'Kopf von', kp.min(0).round(2), 'bis', kp.max(0).round(2), 'Mitte (mm)', np.round(np.array(mitte)*1000), os.path.getsize(AUS+'/berg-abstand.bin'), 'Bytes', round(time.time()-t0, 1)); assert max(mitte) < -.06, 'Abstandsfeld ist innen hohl'

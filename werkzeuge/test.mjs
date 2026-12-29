@@ -233,18 +233,26 @@ async function teilMara() {
   const danach = await seite.evaluate(() => ({ szene: spiel.mara.objekt.parent === spiel.szene, titel: spiel.lage }));
   pruefe('Danach ist sie wieder im Schnee, mit Bergausrüstung', danach.szene && danach.titel === 'titel' && (await sichtbar()).join() === imSpiel.join());
 
-  // Der Schal wird rundherum verweht und darf dabei nicht in Jacke oder Rucksack stecken
+  // Schal: rundherum verweht, Mara dreht sich dabei schnell um. Er darf nicht in ihr stecken, und ohne Wind hängt er ruhig und glatt
   const schal = await seite.evaluate(() => {
-    const { mara } = spiel, stoff = mara.schal.geometry.attributes.position, V = mara.objekt.position, p = V.clone(), weg = V.clone(), z = { modus: 'steht', tempo: 0, blick: mara.objekt.rotation.y, wind: { staerke: 0.7, tempo: 10, richtung: V.clone() }, boden: () => V.y };
-    mara.neuAnfang(); let innen = 0, alle = 0, weit = 0;
-    for (let k = 0; k < 6; k++) {
-      z.wind.richtung.set(Math.sin(k * Math.PI / 3), 0, Math.cos(k * Math.PI / 3)); z.tempo = k % 2 ? 1.6 : 0;
-      for (let i = 0; i < 90; i++) { mara.aktualisiere(1 / 60, z); if (i > 45) for (let q = 27; q < stoff.count; q += 2) { alle++; if (mara.feld.abstand(p.fromBufferAttribute(stoff, q), weg) < -0.004) innen++; } }
-      weit = Math.max(weit, mara.feld.abstand(p.fromBufferAttribute(stoff, stoff.count - 5), weg));
+    const { mara } = spiel, stoff = mara.schal.geometry.attributes.position, V = mara.objekt.position, p = V.clone(), q = V.clone(), weg = V.clone(), anfang = mara.objekt.rotation.y;
+    const z = { modus: 'steht', tempo: 0, blick: anfang, wind: { staerke: 0.7, tempo: 11, richtung: V.clone() }, boden: () => V.y }, bild = () => { mara.objekt.rotation.y = z.blick; mara.aktualisiere(1 / 60, z); };
+    mara.neuAnfang(); let innen = 0, alle = 0, weit = 0, lang = 0;
+    for (let i = 0; i < 540; i++) {
+      const w = i / 540 * Math.PI * 2; z.wind.richtung.set(Math.sin(w), 0, Math.cos(w)); z.tempo = i % 180 < 90 ? 0 : 1.6; if (i % 180 < 14) z.blick += 0.19; bild();
+      if (i > 30 && i % 3 === 0) for (let k = 27; k < stoff.count; k += 4) {
+        const d = mara.feld.abstand(p.fromBufferAttribute(stoff, k), weg); alle++; if (d < -0.004) innen++; weit = Math.max(weit, d); lang = Math.max(lang, p.distanceTo(q.fromBufferAttribute(stoff, k - 9)));
+      }
     }
-    const mitte = mara.knochen.brust.getWorldPosition(p); return { anteil: innen / alle, weit, mitte: mara.feld.abstand(mitte, weg) };
+    const kopf = mara.feld.abstand(p.setFromMatrixPosition(mara.knochen.kopf.matrixWorld).setY(p.y + 0.08), weg), brust = mara.feld.abstand(p.setFromMatrixPosition(mara.knochen.brust.matrixWorld), weg);
+    // Windstille
+    z.wind.tempo = 0.6; z.wind.staerke = 0; z.tempo = 0; for (let i = 0; i < 240; i++) bild();
+    let ruhe = 0, knick = 0; const vorher = stoff.array.slice(); for (let i = 0; i < 30; i++) { bild(); for (let k = 27; k < stoff.count; k++) ruhe = Math.max(ruhe, Math.hypot(stoff.array[k * 3] - vorher[k * 3], stoff.array[k * 3 + 1] - vorher[k * 3 + 1], stoff.array[k * 3 + 2] - vorher[k * 3 + 2]) * 60); vorher.set(stoff.array); }
+    const quer = (r, ziel) => ziel.fromBufferAttribute(stoff, r * 9 + 8).sub(weg.fromBufferAttribute(stoff, r * 9)).normalize(); for (let r = 3; r < stoff.count / 9; r++) knick = Math.max(knick, quer(r, p).angleTo(quer(r - 1, q)) * 57.3);
+    mara.objekt.rotation.y = anfang; mara.neuAnfang(); return { anteil: innen / alle, weit, lang, kopf, brust, ruhe, knick };
   });
-  pruefe('Der Schal weht frei und geht nicht durch Jacke und Rucksack', schal.mitte < -0.05 && schal.anteil < 0.01 && schal.weit > 0.1, `${(schal.anteil * 100).toFixed(2)} % der Punkte innen`);
+  pruefe('Schal geht im Sturm nicht durch Jacke, Kopf und Rucksack', schal.brust < -0.05 && schal.kopf < -0.05 && schal.anteil < 0.003 && schal.weit > 0.1 && schal.lang < 0.12, `${(schal.anteil * 100).toFixed(2)} % der Punkte innen`);
+  pruefe('Schal hängt bei Windstille ruhig und glatt', schal.ruhe < 0.15 && schal.knick < 25, `${(schal.ruhe * 100).toFixed(0)} cm/s, ${schal.knick.toFixed(0)}°`);
 
   // Von Nahem werden die Schuhe zur Entlastung weggelassen, ganz im Bild und danach im Spiel müssen sie da sein
   await seite.click('#maraknopf'); await warte();

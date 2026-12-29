@@ -18,7 +18,8 @@ import { Bewegung } from './bewegung.js';
 
 const ORDNER = 'figur/';
 const lader = new GLTFLoader();
-const SCHAL_ORT = [0.122, 1.508, 0.052]; // hier kommt der Schal unter dem Kragen heraus (linke Schulter)
+const SCHAL_ORT = [0.1320, 1.5175, 0.0560]; // hier kommt der Schal unter dem Kragen heraus (linke Schulter)
+const KRAGEN = [-0.0143, -0.0198, 0.0542]; // in diese Richtung läuft der Kragen dort: so breit liegt der Schal darunter
 const ohneZahl = (name) => name.replace(/_\d+$/, '');
 const HAARE = { offen: ['haar', 'straehnen'], muetze: [] };
 const WIRFT_SCHATTEN = /^(haut|koerper|kleid_|haar$|teile_schuhe|teile_pickel|teile_hand)/;
@@ -82,8 +83,9 @@ export async function ladeMara(kleid) {
   geladen.set(kleid, nimm(erstes));
   const knochen = Object.fromEntries(skelett.bones.map((b) => [ohneZahl(b.name), b]));
 
-  const schal = new Schal(), anker = new THREE.Object3D(), ort = new THREE.Vector3();
+  const schal = new Schal(), anker = new THREE.Object3D();
   knochen.brust.add(anker); objekt.updateWorldMatrix(true, true); knochen.brust.worldToLocal(anker.position.set(...SCHAL_ORT));
+  anker.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(...KRAGEN).normalize()).premultiply(knochen.brust.getWorldQuaternion(new THREE.Quaternion()).invert());
   const bewegung = new Bewegung(objekt, knochen, ['haut', 'wimpern', 'zaehne'].map((n) => netze.get(n)));
 
   const figur = {
@@ -102,8 +104,8 @@ export async function ladeMara(kleid) {
       for (const n of HAARE.offen) netze.get(n).visible = HAARE[k.haare].includes(n);
       netze.get('haut').castShadow = k.haare === 'offen'; // unter der Kapuze unnötig
       schal.netz.visible = k.schal;
-      const daten = felder.get(name), nr = skelett.bones.indexOf(knochen.brust);
-      figur.feld = daten ? new Koerperfeld(daten, knochen.brust, skelett.boneInverses[nr], knochen) : null;
+      const daten = felder.get(name);
+      figur.feld = daten ? new Koerperfeld(daten, knochen, (k) => skelett.boneInverses[skelett.bones.indexOf(k)]) : null;
     },
 
     /** 0 = Niedrig, 1 = Mittel, 2 = Hoch */
@@ -111,7 +113,7 @@ export async function ladeMara(kleid) {
 
     neuAnfang() {
       bewegung.neuAnfang(); objekt.updateWorldMatrix(true, true);
-      schal.legen(anker.getWorldPosition(ort), objekt.rotation.y);
+      schal.legen(anker, objekt.rotation.y);
     },
 
     /** z = { modus, tempo, blick, wind, boden(x, z), schauAuf } */
@@ -123,7 +125,7 @@ export async function ladeMara(kleid) {
       if (!schal.netz.visible) return;
       objekt.updateWorldMatrix(true, true);
       figur.feld?.aktualisiere();
-      schal.aktualisiere(dt, anker.getWorldPosition(ort), z.wind, bewegung.zeit, figur.feld, z.blick);
+      schal.aktualisiere(dt, anker, z.wind, bewegung.zeit, figur.feld, z.blick);
     },
   };
   await figur.zieheAn(kleid);

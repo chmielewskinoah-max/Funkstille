@@ -1,12 +1,12 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = '18258ec';
-const INFO = { nummer: '1.05', neues: 'Bergausrüstung verbessert' };
+const VERSION = '9a63f5c';
+const INFO = { nummer: '1.06', neues: 'Schal wie echter Stoff' };
 const DATEIEN = {
   'einstellungen.js': '4852e8ee3624',
   'figur/auge.webp': '163ea68c0d21',
-  'figur/berg-abstand.bin': '4d6eed6bc6bb',
+  'figur/berg-abstand.bin': 'bdd1a39081c5',
   'figur/berg-farbe.webp': 'e5fc7c2e43fe',
   'figur/berg-fein.webp': '45d1f54e76d7',
   'figur/berg.glb': '0365e97026ca',
@@ -37,7 +37,7 @@ const DATEIEN = {
   'lib/three.core.js': '613e370f7663',
   'lib/three.module.js': '104f56145899',
   'manifest.json': '7f25fa2550cb',
-  'neuigkeiten.js': 'c0cf306ec1dd',
+  'neuigkeiten.js': '4fc01bc35dce',
   'src/anzeige/betrachter.js': '266ff299b4bf',
   'src/anzeige/leistung.js': '806a4f1666ef',
   'src/anzeige/menue.js': 'cfd3d2fcdcdb',
@@ -46,9 +46,9 @@ const DATEIEN = {
   'src/eingabe.js': '1c8323e931c5',
   'src/figur/bewegung.js': 'b2fcc01cb307',
   'src/figur/kleidung.js': 'c0d9d08f4009',
-  'src/figur/koerperfeld.js': 'a7d858c415ba',
-  'src/figur/mara.js': '6ead3d496484',
-  'src/figur/schal.js': 'b36801a9af78',
+  'src/figur/koerperfeld.js': 'e5c6bfbd2292',
+  'src/figur/mara.js': 'a146727e76dd',
+  'src/figur/schal.js': '409e3d5d4271',
   'src/figur/steuerung.js': '8dc8757906cc',
   'src/figur/stoffe.js': '97e6e80b652f',
   'src/grafik.js': 'f6a8a22f1756',
@@ -64,7 +64,7 @@ const DATEIEN = {
   'src/welt/spuren.js': '7ca620fc3acf',
   'src/welt/wetter.js': 'fe2711b05ea3',
   'texte.js': 'adf9b55c102e',
-  'src/version.js': 'e10880a33e72',
+  'src/version.js': '1a066e07ea3b',
 };
 /* LISTE-ENDE */
 

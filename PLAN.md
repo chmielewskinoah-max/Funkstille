@@ -11,7 +11,7 @@ Nach jedem Schritt wird auf dem iPad getestet. Erst danach kommt der nächste.
 | 2 | Mara: Gesicht und Figur nach deinen Bildern, zwei Outfits, neuer Gang, Ansicht „Mara ansehen“ | fertig |
 | 2b | Maras Gesicht direkt nach den Bildern, freundlicher Blick, Brauen, Lippen mit sichtbaren Schneidezähnen, offenes Haar, lockerer Schlauchschal, neue Skibrille | fertig, wartet auf deinen Test |
 | 2c | Grafikstufen (Niedrig, Mittel, Hoch) für Mara und Landschaft, Werte in `src/grafik.js` | fertig, läuft mit 60 FPS auf „Hoch“ |
-| 2d | Bergausrüstung: Rucksack liegt am Rücken an, Kragen und Halstuch geschlossen, Antenne drückt in den Kragen, Brustgurt endet an den Trägern, Eispickel aus blankem Stahl, Schal legt sich außen an | fertig, wartet auf deinen Test |
+| 2d | Bergausrüstung: Rucksack liegt am Rücken an, Kragen und Halstuch geschlossen, Antenne drückt in den Kragen, Brustgurt endet an den Trägern, Eispickel aus blankem Stahl, Schal als echtes Tuch, das außen anliegt | fertig, wartet auf deinen Test |
 | 3 | Funkspruch mit Untertiteln, Windböen, dichterer Sturm, Windgeräusche | offen |
 | 4 | Balancierstelle über dem Abgrund | offen |
 | 5 | Kletterstelle mit Eispickel | offen |
