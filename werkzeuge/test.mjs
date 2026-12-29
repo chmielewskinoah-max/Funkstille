@@ -1,0 +1,134 @@
+// Automatischer Test: spielt das Spiel in einem unsichtbaren Browser und prüft die wichtigsten Dinge.
+// Start:  node werkzeuge/test.mjs      (braucht Playwright)
+import { createRequire } from 'node:module';
+import { starte } from './server.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const PORT = 8077;
+const server = await starte(PORT);
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const meldungen = [];
+async function neueSeite() {
+  const seite = await (await browser.newContext({ viewport: { width: 480, height: 320 }, hasTouch: true })).newPage();
+  seite.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/ReadPixels/.test(m.text())) meldungen.push(m.text()); });
+  seite.on('pageerror', (e) => meldungen.push(e.message));
+  await seite.goto(`http://localhost:${PORT}/`);
+  await seite.waitForFunction(() => window.spiel, null, { timeout: 30000 });
+  return seite;
+}
+const anhalten = (seite) => seite.evaluate(() => { spiel.bild.setAnimationLoop(null); document.getElementById('start').click(); });
+
+let fehler = 0;
+const pruefe = (name, ok, mehr = '') => { console.log(`${ok ? 'OK    ' : 'FEHLER'}  ${name}${mehr !== '' ? `  (${mehr})` : ''}`); if (!ok) fehler++; };
+
+async function teilBeruehrung() {
+  const seite = await neueSeite();
+  pruefe('Spiel lädt und zeigt den Titel', await seite.evaluate(() => spiel.lage) === 'titel');
+
+  // --- Echte Berührung: Joystick links ---
+  await seite.tap('#start');
+  const vorher = await seite.evaluate(() => spiel.steuerung.s);
+  const cdp = await seite.context().newCDPSession(seite);
+  const finger = (type, punkte) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: punkte });
+  await finger('touchStart', [{ x: 110, y: 230, id: 1 }]);
+  await finger('touchMove', [{ x: 110, y: 165, id: 1 }]);
+  await seite.waitForFunction((v) => spiel.steuerung.s > v + 0.5, vorher, { timeout: 15000 }).catch(() => {});
+  pruefe('Touch-Joystick bewegt Mara nach vorn', await seite.evaluate(() => spiel.steuerung.s) > vorher + 0.5);
+  const dreh = await seite.evaluate(() => spiel.kamera.dreh);
+  await finger('touchStart', [{ x: 110, y: 165, id: 1 }, { x: 300, y: 150, id: 2 }]);
+  await finger('touchMove', [{ x: 110, y: 165, id: 1 }, { x: 400, y: 150, id: 2 }]);
+  await seite.waitForFunction((d) => Math.abs(spiel.kamera.dreh - d) > 0.1, dreh, { timeout: 8000 }).catch(() => {});
+  pruefe('Zweiter Finger rechts dreht die Kamera', Math.abs(await seite.evaluate(() => spiel.kamera.dreh) - dreh) > 0.1);
+  await finger('touchEnd', []);
+  pruefe('Loslassen hält an', await seite.evaluate(() => spiel.eingabe.stick.y) === 0);
+
+  // --- Einstellungen ---
+  await seite.click('#menueknopf');
+  await seite.evaluate(() => { const f = document.getElementById('wert-laufTempo'); f.value = 3; f.dispatchEvent(new Event('input')); });
+  pruefe('Menü ändert Werte sofort', await seite.evaluate(() => spiel.werte.laufTempo) === 3);
+  await seite.reload(); await seite.waitForFunction(() => window.spiel);
+  pruefe('Werte bleiben nach dem Neuladen', await seite.evaluate(() => spiel.werte.laufTempo) === 3);
+  await seite.click('#menueknopf'); await seite.getByRole('button', { name: 'Standardwerte' }).click();
+  pruefe('Standardwerte wiederherstellen', await seite.evaluate(() => spiel.werte.laufTempo) !== 3);
+}
+
+// Zeitraffer: Schritte von Hand ausführen
+async function teilWeg() {
+  const seite = await neueSeite(); await anhalten(seite);
+  const lauf = await seite.evaluate(() => {
+    const { steuerung: s, kamera: k, eingabe: e, werte: w, schritt, weg } = spiel;
+    const aus = {};
+    for (const hilfe of [0.5, 0]) for (const bilder of [60, 30]) {
+      w.gehHilfe = hilfe; s.vonVorn(); k.springe(s); k.titel = 0; e.stick.x = 0; e.stick.y = 1;
+      let abstuerze = 0, t = 0; s.beiAbsturz = () => abstuerze++;
+      while (!s.amEnde && t < 200) { schritt(1 / bilder); t += 1 / bilder; }
+      s.beiAbsturz = null;
+      aus[`hilfe ${hilfe}, ${bilder} Bilder`] = { ende: s.amEnde, sekunden: Math.round(t), abstuerze };
+    }
+    w.gehHilfe = 0.5; e.stick.y = 0;
+    return aus;
+  });
+  for (const k in lauf) pruefe(`Nur nach vorn drücken führt ans Ziel – ${k}`, lauf[k].ende && lauf[k].abstuerze === 0, `${lauf[k].sekunden} s, ${lauf[k].abstuerze} Abstürze`);
+
+}
+
+async function teilSturz() {
+  const seite = await neueSeite(); await anhalten(seite);
+  const sturz = await seite.evaluate(() => {
+    const { steuerung: s, kamera: k, eingabe: e, schritt, weg } = spiel, aus = [];
+    for (const seite of [-1, 1]) for (const start of [2, 40, 70]) {
+      s.vonVorn(); s.setzeAuf(weg.start + start); k.springe(s); schritt(1 / 60);
+      s.speicherpunkt = weg.speicherpunkte.filter((p) => p <= s.s).pop();
+      const soll = s.speicherpunkt;
+      e.stick.x = seite; let t = 0;
+      while (s.modus !== 'faellt' && t < 6) { schritt(1 / 60); t += 1 / 60; }
+      const bisSturz = t; e.stick.x = 0; let u = 0;
+      while (s.modus === 'faellt' && u < 6) { schritt(1 / 60); u += 1 / 60; }
+      aus.push({ gestuerzt: bisSturz < 6, neustart: u, richtig: Math.abs(s.s - soll) < 0.01, zahl: [s.ort.x, s.ort.y, s.ort.z].every(Number.isFinite) });
+    }
+    return aus;
+  });
+  pruefe('Über die Kante laufen führt zum Absturz (links und rechts)', sturz.every((x) => x.gestuerzt));
+  pruefe('Neustart kommt schnell', sturz.every((x) => x.neustart < 1.5), `${Math.max(...sturz.map((x) => x.neustart)).toFixed(2)} s`);
+  pruefe('Neustart am letzten Speicherpunkt', sturz.every((x) => x.richtig && x.zahl));
+
+
+  const blende = await seite.evaluate(() => {
+    const { steuerung: s, kamera: k, eingabe: e, schritt, menue } = spiel, weiss = () => document.getElementById('blende').classList.contains('zu');
+    s.vonVorn(); k.springe(s); e.stick.x = 1; while (s.modus !== 'faellt') schritt(1 / 60);
+    e.stick.x = 0; for (let i = 0; i < 20; i++) schritt(1 / 60);
+    menue.oeffne(); for (let i = 0; i < 200; i++) schritt(1 / 60);
+    const imMenue = weiss(); menue.schliesse(); for (let i = 0; i < 90; i++) schritt(1 / 60);
+    return { imMenue, danach: weiss(), modus: s.modus };
+  });
+  pruefe('Menü mitten im Sturz hinterlässt kein weißes Bild', !blende.imMenue && !blende.danach && blende.modus === 'geht');
+
+  // --- Controller (nachgestellt) ---
+  const pad = await seite.evaluate(() => {
+    const { steuerung: s, kamera: k, schritt } = spiel;
+    const knoepfe = Array.from({ length: 17 }, () => ({ pressed: false }));
+    const g = { connected: true, axes: [0, -1, 0.6, 0], buttons: knoepfe };
+    navigator.getGamepads = () => [null, g];
+    s.vonVorn(); k.springe(s); const a = s.s;
+    for (let i = 0; i < 60; i++) schritt(1 / 60);
+    const erg = { weit: s.s - a, dreh: k.dreh };
+    g.axes = [0.1, 0.1, 0, 0]; for (let i = 0; i < 40; i++) schritt(1 / 60);
+    erg.ruhe = s.tempo;
+    knoepfe[9].pressed = true; schritt(1 / 60); schritt(1 / 60); erg.menue = spiel.menue.offen;
+    knoepfe[9].pressed = false; schritt(1 / 60); spiel.menue.schliesse();
+    navigator.getGamepads = () => { throw new Error('gesperrt'); }; schritt(1 / 60);
+    return erg;
+  });
+  pruefe('Controller: linker Stick geht, rechter dreht die Kamera', pad.weit > 0.8 && pad.dreh < -0.2, `${pad.weit.toFixed(1)} m`);
+  pruefe('Controller: kleine Stick-Bewegungen werden ignoriert', pad.ruhe < 0.02);
+  pruefe('Controller: Menü-Taste öffnet Einstellungen', pad.menue);
+}
+
+try {
+  await Promise.all([teilBeruehrung(), teilWeg(), teilSturz()]);
+  pruefe('Keine Fehlermeldungen', meldungen.length === 0, meldungen.join(' | ').slice(0, 600));
+} catch (e) { pruefe('Test lief durch', false, e.message); }
+
+await browser.close(); server.close();
+console.log(fehler ? `\n${fehler} Problem(e)` : '\nAlles in Ordnung');
+process.exit(fehler ? 1 : 0);

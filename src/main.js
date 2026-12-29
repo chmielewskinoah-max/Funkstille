@@ -1,0 +1,139 @@
+// Hauptprogramm: baut alles zusammen und läuft 60-mal pro Sekunde durch die Schleife ganz unten.
+import * as THREE from '../lib/three.module.js';
+import { TEXTE } from '../texte.js';
+import { LEVEL1 } from '../level/level1.js';
+import { werte, beiAenderung } from './speicher.js';
+import { Weg } from './weg.js';
+import { Atmosphaere } from './welt/atmosphaere.js';
+import { Wetter } from './welt/wetter.js';
+import { Spuren } from './welt/spuren.js';
+import { erstelleGelaende } from './welt/gelaende.js';
+import { erstelleKulisse } from './welt/kulisse.js';
+import { erstelleMara } from './figur/mara-modell.js';
+import { Steuerung } from './figur/steuerung.js';
+import { SpielKamera } from './kamera.js';
+import { Eingabe } from './eingabe.js';
+import { Menue } from './anzeige/menue.js';
+import { Leistung } from './anzeige/leistung.js';
+
+const $ = (id) => document.getElementById(id);
+
+// ---------- Aufbau ----------
+const bild = new THREE.WebGLRenderer({ canvas: $('bild'), antialias: true, powerPreference: 'high-performance' });
+bild.toneMapping = THREE.ACESFilmicToneMapping;
+bild.shadowMap.enabled = true;
+bild.shadowMap.type = THREE.PCFShadowMap;
+
+const szene = new THREE.Scene();
+const weg = new Weg(LEVEL1);
+const luft = new Atmosphaere(szene);
+const wetter = new Wetter(szene);
+szene.add(erstelleKulisse(), erstelleGelaende(weg));
+const spuren = new Spuren(szene);
+const mara = erstelleMara();
+szene.add(mara.objekt, mara.schal);
+const steuerung = new Steuerung(weg);
+const kamera = new SpielKamera(weg);
+const eingabe = new Eingabe($('flaeche'), $('joystick'));
+
+// ---------- Spielzustand: 'titel' -> 'spiel' -> 'ende' ----------
+let lage = 'titel';
+const zeigeLage = (neu) => {
+  lage = neu;
+  document.body.dataset.lage = neu;
+  $('titelbild').hidden = neu !== 'titel';
+  $('ende').hidden = neu !== 'ende';
+};
+const losgehen = () => { if (lage === 'titel') zeigeLage('spiel'); };
+const vonVorn = () => {
+  steuerung.vonVorn(); spuren.leeren(); nachNeustart();
+  zeigeLage('spiel');
+};
+const nachNeustart = () => {
+  figurSetzen(); mara.neuAnfang(); kamera.springe(steuerung);
+};
+
+const menue = new Menue($('menue'), {
+  beiOeffnen: () => document.body.classList.add('menue-offen'),
+  beiSchliessen: () => { document.body.classList.remove('menue-offen'); eingabe.loslassen(); zuletzt = 0; },
+  beiNeubeginn: vonVorn,
+});
+eingabe.beiMenue = () => menue.umschalten();
+eingabe.beiBestaetigen = () => { if (menue.offen) return; if (lage === 'titel') losgehen(); else if (lage === 'ende') vonVorn(); };
+$('menueknopf').addEventListener('click', () => menue.umschalten());
+$('start').addEventListener('click', losgehen);
+$('nochmal').addEventListener('click', vonVorn);
+
+steuerung.beiNeustart = nachNeustart;
+mara.beiSchritt = (x, z, blick) => spuren.setze(x, z, blick, boden);
+
+// ---------- Hilfen ----------
+const hier = {};
+function boden(x, z) { weg.finde(x, z, steuerung.s, hier); return weg.hoehe(hier.s, hier.q, hier); }
+function figurSetzen() {
+  mara.objekt.position.set(steuerung.ort.x, steuerung.ort.y, steuerung.ort.z);
+  mara.objekt.rotation.y = steuerung.blick;
+}
+function groesse() {
+  const b = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+  bild.setPixelRatio(Math.min(devicePixelRatio || 1, werte.aufloesung) * leistung.faktor);
+  bild.setSize(b, h, false);
+  kamera.format(b, h);
+}
+const leistung = new Leistung($('fps'), groesse);
+addEventListener('resize', groesse);
+beiAenderung((k) => { if (!k || k === 'aufloesung' || k === 'autoAufloesung') groesse(); });
+
+// ---------- Schleife ----------
+const zustand = { modus: 'geht', tempo: 0, blick: 0, wind: wetter.wind, boden };
+const STILL = { x: 0, y: 0, blickX: 0, blickY: 0 };
+const BLENDE_NACH = 0.62;    // Sekunden nach dem Abrutschen wird das Bild weiß
+const ENDTAFEL_NACH = 1.5;   // Sekunden nach dem Ziel erscheint die Tafel
+let zuletzt = 0, infoZeit = 0, zielZeit = 0;
+
+function schritt(dt) {
+  eingabe.aktualisiere(dt);
+  const spielt = lage === 'spiel' && !menue.offen;
+  wetter.aktualisiere(dt, werte);
+  if (!menue.offen) {
+    steuerung.aktualisiere(dt, spielt ? eingabe : STILL, kamera.richtung ?? steuerung.blick, werte);
+    figurSetzen();
+    zielZeit = steuerung.amEnde && steuerung.modus === 'geht' ? zielZeit + dt : 0;
+    if (lage === 'spiel' && zielZeit > ENDTAFEL_NACH) zeigeLage('ende');
+  }
+  $('blende').classList.toggle('zu', steuerung.modus === 'faellt' && steuerung.fallZeit > BLENDE_NACH);
+  zustand.modus = steuerung.modus; zustand.tempo = menue.offen ? 0 : steuerung.tempo; zustand.blick = steuerung.blick;
+  mara.aktualisiere(dt, zustand);
+  kamera.aktualisiere(dt, steuerung, spielt ? eingabe : STILL, werte, wetter.wind, lage === 'titel');
+  luft.aktualisiere(dt, werte, wetter.wind, kamera.anker, kamera.kamera);
+  bild.toneMappingExposure = werte.helligkeit;
+}
+
+function schleife(jetzt) {
+  const ms = zuletzt ? jetzt - zuletzt : 16.7;
+  zuletzt = jetzt;
+  if (ms < 1500) leistung.bild(ms); else leistung.pause();
+  schritt(Math.min(ms / 1000, 0.05));
+  bild.render(szene, kamera.kamera);
+
+  infoZeit += ms;
+  if (menue.offen && infoZeit > 300) {
+    infoZeit = 0;
+    const i = bild.info.render, dichte = bild.getPixelRatio().toFixed(2).replace('.', ',');
+    menue.setzeInfo(`${eingabe.controller ? TEXTE.controllerAn : TEXTE.controllerAus} · ${leistung.fps} FPS · Schärfe ${dichte} · ${Math.round(i.triangles / 1000)} Tsd. Dreiecke`);
+  }
+  document.body.classList.toggle('controller', eingabe.controller);
+}
+
+document.addEventListener('visibilitychange', () => { zuletzt = 0; leistung.pause(); eingabe.loslassen(); });
+
+groesse();
+nachNeustart();
+bild.compile(szene, kamera.kamera);
+zeigeLage('titel');
+$('start').disabled = false;
+$('start').textContent = TEXTE.start;
+bild.setAnimationLoop(schleife);
+
+// Für automatische Tests
+window.spiel = { steuerung, kamera, wetter, weg, werte, eingabe, menue, bild, leistung, szene, schritt, get lage() { return lage; } };
