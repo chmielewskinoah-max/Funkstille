@@ -116,13 +116,15 @@ async function teilKamera() {
   await pad.goto(`http://localhost:${PORT}/`); await pad.waitForFunction(() => window.da);
   const hoehe = async (b, h, soll) => { // Fenstergröße einstellen und warten, bis alle Ebenen so hoch sind wie gewünscht
     await pad.setViewportSize({ width: b, height: h });
-    const messen = () => ['bild', 'flaeche', 'rand', 'blende'].map((i) => document.getElementById(i).getBoundingClientRect()).map((r) => (r.top === 0 ? Math.round(r.height) : -1));
+    // Auch die Seite selbst (html) muss so hoch sein: nur dann vergrößert iPadOS das Fenster
+    const messen = () => [document.documentElement, ...['bild', 'flaeche', 'rand', 'blende'].map((i) => document.getElementById(i))].map((e) => e.getBoundingClientRect()).map((r) => (r.top === 0 ? Math.round(r.height) : -1));
     await pad.waitForFunction(`innerHeight === ${h} && (${messen})().every((x) => x === ${soll})`, null, { timeout: 8000 }).catch(() => {});
     const ist = await pad.evaluate(messen); return ist.every((x) => x === soll) ? '' : `${b}×${h}: ${ist}`;
   };
-  // quer, hochkant, richtig gemeldet, zwei Apps nebeneinander
-  const falsch = [await hoehe(1590, 1160, 1192), await hoehe(1192, 1558, 1590), await hoehe(1590, 1192, 1192), await hoehe(795, 1160, 1160)].filter(Boolean);
-  pruefe('Bild füllt als App auf dem iPad auch den unteren Rand', falsch.length === 0, falsch.join(' | '));
+  // quer zu niedrig, danach von iPadOS vergrößert (Wert muss stehen bleiben), hochkant ebenso, zwei Apps nebeneinander
+  const falsch = [];
+  for (const [b, h, soll] of [[1590, 1160, 1192], [1590, 1192, 1192], [1192, 1558, 1590], [1192, 1590, 1590], [795, 1160, 1160]]) falsch.push(await hoehe(b, h, soll));
+  pruefe('Bild füllt als App auf dem iPad auch den unteren Rand', !falsch.some(Boolean), falsch.filter(Boolean).join(' | '));
 }
 
 async function teilSturz() {

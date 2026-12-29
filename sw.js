@@ -1,13 +1,13 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = 'f87f540';
+const VERSION = 'accecee';
 const DATEIEN = {
   'einstellungen.js': 'ebc2890a6697',
   'icons/icon-180.png': '5fa63dfd2fe4',
   'icons/icon-192.png': '93fcd53b554b',
   'icons/icon-512.png': '47732114235a',
-  'index.html': '22b0b116ba1b',
+  'index.html': 'ef7e63535934',
   'level/level1.js': 'b5449442ff82',
   'lib/schrift/barlow-condensed-latin-500-normal.woff2': 'e8cdddcef568',
   'lib/schrift/barlow-condensed-latin-600-normal.woff2': '1db1bfc7c7e6',
@@ -24,7 +24,7 @@ const DATEIEN = {
   'src/figur/mara-modell.js': '505cf4beb6e9',
   'src/figur/steuerung.js': '8dc8757906cc',
   'src/kamera.js': 'dc1303a51d38',
-  'src/main.js': '9c958dc4aa84',
+  'src/main.js': '9b48caad9bb1',
   'src/speicher.js': 'bf75f78b31b9',
   'src/weg.js': '9c2c3197f1cd',
   'src/welt/atmosphaere.js': 'd8827b359785',
@@ -35,7 +35,7 @@ const DATEIEN = {
   'src/welt/spuren.js': '7ca620fc3acf',
   'src/welt/wetter.js': 'e972fa688cdb',
   'texte.js': 'cb2a960d6a8b',
-  'src/version.js': '6d79861624d9',
+  'src/version.js': '962ad792d7d8',
 };
 /* LISTE-ENDE */
 
