@@ -215,7 +215,7 @@ export function glas() {
   } });
 }
 
-// ---------- Leder, Gummi, Metall, Gurte: Farbe je Punkt, Deckkraft-Wert = Glanz (0 matt … 1 Metall) ----------
+// ---------- Leder, Gummi, Metall, Gurte: Farbe je Punkt, Deckkraft-Wert = Glanz (0 matt … 0.95 Metall, 1 = blanker Stahl) ----------
 export function teile({ staub = 0.5 } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
   return mitAtmosphaere(m, { art: 'figur', staub, stueck: {
@@ -227,11 +227,18 @@ export function teile({ staub = 0.5 } = {}) {
     oberflaeche: /* glsl */`
       diffuseColor.rgb = vColor.rgb; diffuseColor.a = 1.0;
       float kT = korn3(vRuhe * 900.0), kG = korn3(vRuhe * 140.0); float nahT = 1.0 - smoothstep(0.3, 1.2, length(fwidth(vRuhe)) * 900.0);
+      float blank = smoothstep(0.965, 0.995, vGlanz); kG = mix(kG, 0.70 + 0.10 * (korn3(vRuhe * vec3(60.0, 1400.0, 60.0)) - 0.5), blank); kT = mix(kT, 0.5, blank); // blanker Stahl: nur feine Schleifspuren
       diffuseColor.rgb *= 0.82 + 0.26 * kG + (kT - 0.5) * 0.25 * nahT;
-      roughnessFactor = clamp(mix(0.92, 0.22, vGlanz) + (kG - 0.5) * 0.25, 0.12, 1.0); metalnessFactor = smoothstep(0.75, 0.95, vGlanz);`,
+      roughnessFactor = clamp(mix(0.92, 0.22, vGlanz) + (kG - 0.5) * 0.25, 0.12, 1.0); roughnessFactor = mix(roughnessFactor, 0.17, blank); metalnessFactor = smoothstep(0.75, 0.95, vGlanz);`,
     licht: 'reflectedLight.indirectDiffuse *= (0.15 + 0.85 * vHohl) * mix(SCHNEELICHT, 1.0, uStudio); reflectedLight.directDiffuse *= 0.35 + 0.65 * vHohl; reflectedLight.directSpecular *= vHohl;',
     ende: /* glsl */`
       vec3 bT = normalize(vViewPosition); float strT = pow(1.0 - saturate(dot(normal, bT)), 5.0);
-      outgoingLight += umgebung(inverseTransformDirection(reflect(-bT, normal), viewMatrix)) * mix(vec3(0.04 + 0.5 * strT) * vGlanz, diffuseColor.rgb, metalnessFactor) * vHohl;`,
+      vec3 rT = inverseTransformDirection(reflect(-bT, normal), viewMatrix);
+      vec3 umT = umgebung(rT);
+      if (blank > 0.0) { // harte Helligkeitskanten machen Metall erst glänzend: heller Streifen am Horizont, dunkel darüber und darunter
+        float streif = smoothstep(-0.10, 0.02, rT.y) * smoothstep(0.42, 0.24, rT.y);
+        umT = mix(umT, mix(umT * 0.45, vec3(1.35, 1.38, 1.42) * mix(0.8, 1.0, uStudio), streif), blank * 0.85);
+      }
+      outgoingLight += umT * mix(vec3(0.04 + 0.5 * strT) * vGlanz, diffuseColor.rgb, metalnessFactor) * vHohl;`,
   } });
 }

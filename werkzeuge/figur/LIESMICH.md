@@ -7,7 +7,7 @@ Man braucht sie nur, wenn sich Maras **Form** ändern soll: Gesicht, Körper, Sc
 |---|---|
 | `kopf.py` | Kopf, Gesicht mit Mimik, Augen, Haare → `mara.glb` |
 | `schlicht.py` | Top, Hose, Schuhe, Schmuck, sichtbare Haut → `schlicht.glb` |
-| `pack.py` (nutzt `berg.py`) | Berganzug, Kapuze, Rucksack, Gurt, Steigeisen → `berg.glb` |
+| `pack.py` (nutzt `berg.py`) | Berganzug, Kapuze, Rucksack, Gurt, Steigeisen → `berg.glb`, Abstände für den Schal → `berg-abstand.bin` |
 | `haare.py` | offenes Haar und die Strähnen unter der Mütze |
 | `lider.py` | Augenform, Lidrand und einzelne Wimpern |
 | `lippen.py` | Mundöffnung, runde Unterlippe und die sichtbaren Schneidezähne |

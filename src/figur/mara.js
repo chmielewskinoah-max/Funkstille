@@ -13,11 +13,12 @@ import { KLEIDUNG } from './kleidung.js';
 import * as stoffe from './stoffe.js';
 import { GRAFIK_MARA as G, mischeStraehnen, zeigeAnteil } from '../grafik.js';
 import { Schal } from './schal.js';
+import { Koerperfeld } from './koerperfeld.js';
 import { Bewegung } from './bewegung.js';
 
 const ORDNER = 'figur/';
 const lader = new GLTFLoader();
-const SCHAL_ORT = [0.107, 1.526, 0.040]; // hier kommt der Schal unter dem Kragen heraus (linke Schulter)
+const SCHAL_ORT = [0.122, 1.508, 0.052]; // hier kommt der Schal unter dem Kragen heraus (linke Schulter)
 const ohneZahl = (name) => name.replace(/_\d+$/, '');
 const HAARE = { offen: ['haar', 'straehnen'], muetze: [] };
 const WIRFT_SCHATTEN = /^(haut|koerper|kleid_|haar$|teile_schuhe|teile_pickel|teile_hand)/;
@@ -75,24 +76,25 @@ export async function ladeMara(kleid) {
   };
   const lade = (datei) => lader.loadAsync(ORDNER + datei);
 
-  const [grund, erstes] = await Promise.all([lade('mara.glb'), lade(KLEIDUNG[kleid].datei)]);
+  const felder = new Map(), ladeFeld = async (n) => { if (KLEIDUNG[n].abstand) felder.set(n, await (await fetch(ORDNER + KLEIDUNG[n].abstand)).arrayBuffer()); };
+  const [grund, erstes] = await Promise.all([lade('mara.glb'), lade(KLEIDUNG[kleid].datei), ladeFeld(kleid)]);
   for (const m of nimm(grund)) netze.set(m.name, m);
   geladen.set(kleid, nimm(erstes));
   const knochen = Object.fromEntries(skelett.bones.map((b) => [ohneZahl(b.name), b]));
 
-  const schal = new Schal(), anker = new THREE.Object3D(), ort = new THREE.Vector3(), platz = {};
+  const schal = new Schal(), anker = new THREE.Object3D(), ort = new THREE.Vector3();
   knochen.brust.add(anker); objekt.updateWorldMatrix(true, true); knochen.brust.worldToLocal(anker.position.set(...SCHAL_ORT));
   const bewegung = new Bewegung(objekt, knochen, ['haut', 'wimpern', 'zaehne'].map((n) => netze.get(n)));
 
   const figur = {
-    objekt, schal: schal.netz, knochen, bewegung, beiSchritt: null,
+    objekt, schal: schal.netz, knochen, bewegung, feld: null, beiSchritt: null,
     hand: { links: knochen.handL, rechts: knochen.handR }, // für die Kletterstelle
     get kleid() { return an; },
     /** eins der 3D-Teile, zum Beispiel 'teile_pickel' */
     teil: (name) => geladen.get(an).find((m) => m.name === name) ?? netze.get(name),
 
     async zieheAn(name) {
-      if (!geladen.has(name)) geladen.set(name, nimm(await lade(KLEIDUNG[name].datei)));
+      if (!geladen.has(name)) { const [d] = await Promise.all([lade(KLEIDUNG[name].datei), ladeFeld(name)]); geladen.set(name, nimm(d)); }
       await stoffe.bilderFertig();
       an = name;
       const k = KLEIDUNG[name];
@@ -100,6 +102,8 @@ export async function ladeMara(kleid) {
       for (const n of HAARE.offen) netze.get(n).visible = HAARE[k.haare].includes(n);
       netze.get('haut').castShadow = k.haare === 'offen'; // unter der Kapuze unnötig
       schal.netz.visible = k.schal;
+      const daten = felder.get(name), nr = skelett.bones.indexOf(knochen.brust);
+      figur.feld = daten ? new Koerperfeld(daten, knochen.brust, skelett.boneInverses[nr], knochen) : null;
     },
 
     /** 0 = Niedrig, 1 = Mittel, 2 = Hoch */
@@ -107,7 +111,7 @@ export async function ladeMara(kleid) {
 
     neuAnfang() {
       bewegung.neuAnfang(); objekt.updateWorldMatrix(true, true);
-      schal.legen(anker.getWorldPosition(ort));
+      schal.legen(anker.getWorldPosition(ort), objekt.rotation.y);
     },
 
     /** z = { modus, tempo, blick, wind, boden(x, z), schauAuf } */
@@ -118,7 +122,8 @@ export async function ladeMara(kleid) {
       stoffe.uWehen.value.set((r.x * c - r.z * s) * (0.15 + staerke), (r.x * s + r.z * c) * (0.15 + staerke), bewegung.zeit);
       if (!schal.netz.visible) return;
       objekt.updateWorldMatrix(true, true);
-      schal.aktualisiere(dt, anker.getWorldPosition(ort), z.wind, bewegung.zeit, Object.assign(platz, objekt.position, { blick: z.blick }));
+      figur.feld?.aktualisiere();
+      schal.aktualisiere(dt, anker.getWorldPosition(ort), z.wind, bewegung.zeit, figur.feld, z.blick);
     },
   };
   await figur.zieheAn(kleid);

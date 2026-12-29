@@ -233,6 +233,19 @@ async function teilMara() {
   const danach = await seite.evaluate(() => ({ szene: spiel.mara.objekt.parent === spiel.szene, titel: spiel.lage }));
   pruefe('Danach ist sie wieder im Schnee, mit Bergausrüstung', danach.szene && danach.titel === 'titel' && (await sichtbar()).join() === imSpiel.join());
 
+  // Der Schal wird rundherum verweht und darf dabei nicht in Jacke oder Rucksack stecken
+  const schal = await seite.evaluate(() => {
+    const { mara } = spiel, stoff = mara.schal.geometry.attributes.position, V = mara.objekt.position, p = V.clone(), weg = V.clone(), z = { modus: 'steht', tempo: 0, blick: mara.objekt.rotation.y, wind: { staerke: 0.7, tempo: 10, richtung: V.clone() }, boden: () => V.y };
+    mara.neuAnfang(); let innen = 0, alle = 0, weit = 0;
+    for (let k = 0; k < 6; k++) {
+      z.wind.richtung.set(Math.sin(k * Math.PI / 3), 0, Math.cos(k * Math.PI / 3)); z.tempo = k % 2 ? 1.6 : 0;
+      for (let i = 0; i < 90; i++) { mara.aktualisiere(1 / 60, z); if (i > 45) for (let q = 27; q < stoff.count; q += 2) { alle++; if (mara.feld.abstand(p.fromBufferAttribute(stoff, q), weg) < -0.004) innen++; } }
+      weit = Math.max(weit, mara.feld.abstand(p.fromBufferAttribute(stoff, stoff.count - 5), weg));
+    }
+    const mitte = mara.knochen.brust.getWorldPosition(p); return { anteil: innen / alle, weit, mitte: mara.feld.abstand(mitte, weg) };
+  });
+  pruefe('Der Schal weht frei und geht nicht durch Jacke und Rucksack', schal.mitte < -0.05 && schal.anteil < 0.01 && schal.weit > 0.1, `${(schal.anteil * 100).toFixed(2)} % der Punkte innen`);
+
   // Von Nahem werden die Schuhe zur Entlastung weggelassen, ganz im Bild und danach im Spiel müssen sie da sein
   await seite.click('#maraknopf'); await warte();
   const schuhe = await seite.evaluate(() => {
