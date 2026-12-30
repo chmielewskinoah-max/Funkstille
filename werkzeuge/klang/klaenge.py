@@ -135,66 +135,50 @@ def schrei(quelle='schrei-a'):
     return blende(nass[:int(1.9 * R)], 0.008, 0.3)
 
 
-def lege(x, teil, ab, laut):
-    """einen Klang bei Sekunde "ab" dazumischen, mit Höchstwert "laut" """
-    a = int(ab * R); teil = teil[:len(x) - a]; x[a:a + len(teil)] += teil * laut / max(1e-6, np.abs(teil).max())
+# Der Todesklang, in den der Schrei überblendet. Alles berechnet, 4 Sekunden lang.
+def todesklaenge():
+    z = np.random.default_rng(4); n = int(4 * R); t = np.arange(n) / R
+    tief = lambda x, f: sosfilt(butter(2, f, 'low', fs=R, output='sos'), x)
+    hoch = lambda x, f: sosfilt(butter(2, f, 'high', fs=R, output='sos'), x)
+    formant = lambda x, f, breite: sosfilt(butter(2, [f - breite, f + breite], 'band', fs=R, output='sos'), x)
+    an = lambda s: np.clip(t / s, 0, 1)
+
+    def hall(x, s, dumpf):
+        m = int(s * R); h = tief(z.standard_normal(m), dumpf) * np.exp(-np.arange(m) / R / (s / 5))
+        return x + fftconvolve(x, h / np.sqrt((h ** 2).sum()))[:len(x)] * 0.6
+
+    def ende(x):  # hinten sauber ausblenden
+        x = x / np.abs(x).max(); x[-int(0.4 * R):] *= np.linspace(1, 0, int(0.4 * R)); return x
+
+    dunkel = sum(l * np.sin(2 * np.pi * f * t + z.uniform(0, 6)) for f, l in
+                 ((55, 1), (58.3, .8), (82.4, .5), (110, .45), (116.5, .3), (164.8, .2), (233, .1)))
+    dunkel = np.tanh(dunkel * .9) * an(.12) * np.exp(-np.maximum(0, t - 1.2) / 1.0)
+    dunkel = hall(dunkel + tief(z.standard_normal(n), 300) * an(.6) * np.exp(-t / 1.2) * .8, 2, 900)
+    # Die Zufallszahlen werden in derselben Reihenfolge gezogen wie bei den ausgesuchten Hörproben, damit es genauso klingt
+    z.standard_normal(int(2.2 * R)); z.uniform(0, 6, 4); z.standard_normal(n); z.standard_normal(int(2.4 * R))
+
+    # Chor: tiefe Stimmen ohne Worte
+    def saege(f, ph):
+        p = 2 * np.pi * np.cumsum(f) / R + ph
+        return sum(np.sin(p * i) / i for i in range(1, 31))
+    roh = sum(l * saege(f * (1 + .006 * np.sin(2 * np.pi * v * t + z.uniform(0, 6))), z.uniform(0, 6))
+              for f, l in ((73.4, .7), (110, 1), (146.8, .8), (174.6, .6)) for v in (4.3, 5.1, 5.8))
+    chor = formant(roh, 450, 110) + formant(roh, 820, 140) * .5 + tief(roh, 160) * .5 + formant(roh, 2500, 300) * .06
+    chor = hall(chor * an(.5) * np.exp(-np.maximum(0, t - 1.7) / .9), 3.0, 2000)
+
+    # Herzschlag: ein dunkler Klang, darunter ein Herz, das langsamer wird und aufhört, und ein Pfeifen im Ohr
+    herz = np.zeros(n)
+    for ort, laut in ((.15, 1), (.95, .8), (1.95, .55), (3.15, .3)):
+        for d, l, f in ((0, 1, 52), (.22, .7, 45)):  # bumm-bumm
+            i = int((ort + d) * R); tm = np.arange(int(.3 * R)) / R
+            s = np.tanh(2.5 * np.sin(2 * np.pi * np.cumsum(f + 40 * np.exp(-tm * 40)) / R)) * np.clip(tm / .008, 0, 1) * np.exp(-tm / .07)
+            herz[i:i + len(tm)] += (s + hoch(s, 90) * .5)[:n - i] * l * laut
+    herz = tief(herz, 900) + np.sin(2 * np.pi * 3900 * t) * an(1.0) * np.exp(-t / 1.6) * .025
+    laut = lambda x: x / np.abs(x).max()
+    return ende(chor), ende(laut(dunkel) * .8 + laut(herz) * .75)
 
 
-def aufnahme_tief(name, tiefer=1.0):
-    q = lies(name); q = q[max(0, np.argmax(np.abs(q) > 0.05 * np.abs(q).max()) - 100):]
-    return resample_poly(q, int(100 * tiefer), 100) if tiefer != 1 else q
-
-
-# Ein Körper prallt auf, fliegt kurz wieder hoch, kommt noch einmal auf und rutscht aus
-TREFFER = ((0.0, 1.0), (0.36, 0.55), (0.60, 0.30))   # (Sekunde, Wucht)
-
-
-def koerper(x, z, ab, wucht):
-    """was bei jedem Aufkommen gleich ist: dumpfer Körper, Klatschen der dicken Jacke, Klappern der Ausrüstung"""
-    n = int(0.3 * R); t = np.arange(n) / R; f = 75 + 110 * np.exp(-t * 45)
-    lege(x, np.sin(2 * np.pi * np.cumsum(f) / R) * np.clip(t / 0.003, 0, 1) * np.exp(-t / 0.05), ab, 0.55 * wucht)
-    lege(x, aufnahme_tief('aufprall-schlag', 0.85)[:int(0.22 * R)] * np.exp(-np.arange(int(0.22 * R)) / R / 0.07), ab, 0.8 * wucht)
-    lege(x, band(z.standard_normal(n), 500, 3500) * np.exp(-t / 0.022), ab, 0.55 * wucht)      # klatschender Stoff
-    lege(x, band(aufnahme_tief(f'cloth{z.integers(1, 5)}', 0.9), 300, 6000), ab + 0.012, 0.35 * wucht)
-    for i in range(3):  # Karabiner und Pickel am Rucksack
-        m = int(0.09 * R); tm = np.arange(m) / R; ton = z.uniform(1900, 3600)
-        lege(x, (np.sin(2 * np.pi * ton * tm) + 0.6 * np.sin(2 * np.pi * ton * 1.51 * tm)) * np.exp(-tm / 0.018), ab + z.uniform(0.005, 0.07), 0.04 * wucht)
-
-
-def aufschlag(art):
-    z = np.random.default_rng({'schnee': 33, 'eis': 34, 'stein': 35}[art]); n = int(2.0 * R); t = np.arange(n) / R; x = np.zeros(n)
-    for nr, (ab, wucht) in enumerate(TREFFER):
-        koerper(x, z, ab, wucht); m = int(0.34 * R); tm = np.arange(m) / R
-        if art == 'schnee':  # hell und knirschend: der Schnee wird zusammengestaucht und spritzt weg
-            lege(x, band(aufnahme_tief(f'stapfen-{(2, 5, 7)[nr]}'), 250, 9000), ab, 1.0 * wucht)
-            lege(x, band(koerner(z, huelle([(0, 1), (.05, .6), (.16, .1), (.34, 0)], m), 3200, 900, 6000), 700, None), ab, 0.55 * wucht)
-            lege(x, band(z.standard_normal(m), 2000, 8000) * huelle([(0, 0), (.02, 1), (.12, .35), (.34, 0)], m), ab + 0.02, 0.22 * wucht)
-        elif art == 'eis':
-            lege(x, band(z.standard_normal(m), 1600, 8000) * np.exp(-tm / 0.014), ab, 0.8 * wucht)
-            lege(x, aufnahme_tief('ice-4', 0.9)[:m] * np.exp(-tm / 0.09), ab + 0.004, 0.8 * wucht)
-            lege(x, band(koerner(z, huelle([(0, 1), (.04, .7), (.14, .15), (.34, 0)], m), 2200, 1500, 7000, ring=(0.0002, 0.0009)), 900, None), ab, 0.8 * wucht)
-            for ort in (0.0, 0.019, 0.047):  # es knallt und reißt
-                k = int(0.03 * R); lege(x, band(z.standard_normal(k), 1100, 7500) * np.exp(-np.arange(k) / R / 0.004), ab + ort, 0.75 * wucht)
-        else:
-            lege(x, z.standard_normal(m) * np.exp(-tm / 0.0025), ab, 1.0 * wucht)                        # der harte erste Schlag
-            lege(x, band(z.standard_normal(m), 140, 1100) * np.exp(-tm / 0.028), ab, 1.0 * wucht)         # Wucht gegen etwas, das nicht nachgibt
-            lege(x, band(z.standard_normal(m), 1500, 5500) * np.exp(-tm / 0.009), ab + 0.002, 0.6 * wucht)
-            lege(x, aufnahme_tief(f'aufprall-stein-{1 + nr % 2}', 1.25)[:m] * np.exp(-tm / 0.016), ab, 0.6 * wucht)
-            for ort in (0.012, 0.031):  # Knacken
-                k = int(0.02 * R); lege(x, band(z.standard_normal(k), 800, 4500) * np.exp(-np.arange(k) / R / 0.003), ab + ort, 0.55 * wucht)
-    # ausrutschen und liegen bleiben
-    v = huelle([(0, 0), (.68, 0), (.78, 1), (1.1, .45), (1.45, 0), (2.0, 0)], n)
-    if art == 'schnee': lege(x, band(koerner(z, v, 1500, 700, 5000), 500, None) + band(z.standard_normal(n), 600, 5000) * v * 0.5, 0, 0.28)
-    elif art == 'eis': lege(x, band(z.standard_normal(n), 2500, 7000) * v, 0, 0.14)
-    else:
-        for ort in np.sort(z.uniform(0.72, 1.35, 7)):
-            k = int(0.06 * R); lege(x, band(z.standard_normal(k), 500, 3500) * np.exp(-np.arange(k) / R / 0.006), ort, 0.3 * (1.4 - ort))  # kleine Brocken, trocken
-    x = np.tanh(band(x, 60, None) * 1.15)
-    if art != 'stein': x = x + echo(x, 0.6, 4000, z)[:n] * 0.05
-    return blende(x, 0.0003, 0.3)
-
-
-for art in ('schnee', 'eis', 'stein'): schreibe(f'tod-{art}', aufschlag(art), 0.92)
+for name, x in zip(('tod-chor', 'tod-herz'), todesklaenge()): schreibe(name, x, 0.9)
 
 # ---------- Weit weg: Eis knackt, Schnee geht ab. Das Echo der Wände ist mit eingerechnet ----------
 for i in range(4):

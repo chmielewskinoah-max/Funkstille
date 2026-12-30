@@ -32,6 +32,8 @@ export const EINSTELLUNGEN = {
     hilfe: 'Sturm, flatternder Stoff, fernes Eis und Lawinen.' },
   lautMara: { gruppe: 'Ton', name: 'Schritte und Atem', wert: 0.7, min: 0, max: 1, schritt: 0.05,
     hilfe: 'Alles, was Mara selbst macht.' },
+  todesklang: { gruppe: 'Ton', name: 'Todesklang', wert: 0, stufen: ['Chor', 'Herzschlag'],
+    hilfe: 'Was nach dem Schrei zu hören ist, wenn Mara abstürzt' },
 
   // ---------- Wetter ----------
   sturmstaerke: { gruppe: 'Wetter', name: 'Sturmstärke', wert: 0.55, min: 0, max: 1, schritt: 0.05,

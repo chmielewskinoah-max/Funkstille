@@ -42,7 +42,6 @@ export class Boden {
     this.linie = [];
     for (let s = 0; s <= weg.laenge; s += 1) this.linie.push({ ...weg.bei(s, {}) });
 
-    this.eis = level.eis ?? [];
     this.felsen = this.setzeFelsen(level);
     this.H = new Float32Array(this.nx * this.nz);
     for (let j = 0, k = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++, k++) this.H[k] = this.formel(this.X[i], this.Z[j]);
@@ -196,18 +195,6 @@ export class Boden {
   sonneBei(x, z) { return this.lies(this.sonne, x, z); }
   /** wie frei die Stelle liegt: 1 = offen, kleiner = zwischen Felsen und Wänden */
   offenBei(x, z) { return this.lies(this.offen, x, z); }
-
-  /** Worauf steht (oder landet) man hier? 'eis', 'stein' oder 'schnee' */
-  untergrundBei(x, z) {
-    for (const { punkte } of this.eis) for (let i = 1; i < punkte.length; i++) {
-      const [ax, az, ab] = punkte[i - 1], [bx, bz, bb] = punkte[i], dx = bx - ax, dz = bz - az;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < ab + (bb - ab) * t) return 'eis';
-    }
-    // Wo es steil ist, schaut der Fels heraus; Brocken sind sowieso aus Stein
-    if (this.gefaelle(x, z).steil > 1.2 || this.hindernisse.some((h) => Math.hypot(x - h.x, z - h.z) < h.r + 0.3)) return 'stein';
-    return 'schnee';
-  }
 
   /** Wohin und wie steil es bergauf geht */
   gefaelle(x, z, aus = {}) {

@@ -2,7 +2,7 @@
 import { reichweite } from '../boden.js';
 
 const SCHWERKRAFT = 11;
-const AUFSCHLAG_NACH = 1.3; // Sekunden fällt sie, dann der Aufschlag (das Bild wird schwarz)
+const AUFSCHLAG_NACH = 1.3; // Sekunden fällt sie, dann wird das Bild schwarz
 const SCHWARZ = 0.7;        // so lange bleibt es schwarz, bevor sie neu beginnt
 const ZU_STEIL = 0.95;      // so steil kommt sie nicht mehr hinauf (1 = 45 Grad)
 const RUTSCHT_AB = 1.0;     // so steil ist kein Halt mehr, wenn es darunter tief hinuntergeht
@@ -18,7 +18,7 @@ export class Steuerung {
     this.ort = { x: 0, y: 0, z: 0 };
     this.stelle = {};       // Angaben zur nächsten Stelle der Weglinie (s, q, Richtung …)
     this.g = {};            // Neigung des Bodens unter ihr
-    this.beiAbsturz = null; this.beiAufschlag = null; this.beiNeustart = null; // wer mithören will
+    this.beiAbsturz = null; this.beiNeustart = null; // wer mithören will
     this.vonVorn();
   }
 
@@ -126,7 +126,7 @@ export class Steuerung {
     o.x += this.vx * dt; o.z += this.vz * dt; o.y += this.vy * dt;
     const boden = this.boden.hoehe(o.x, o.z) + 0.15;
     if (o.y < boden) { o.y = boden; this.vy = Math.max(this.vy, -9); }
-    if (!this.aufgeschlagen && this.fallZeit >= AUFSCHLAG_NACH) { this.aufgeschlagen = true; this.beiAufschlag?.(); }
+    if (!this.aufgeschlagen && this.fallZeit >= AUFSCHLAG_NACH) { this.aufgeschlagen = true; }
     if (this.fallZeit > AUFSCHLAG_NACH + SCHWARZ) { this.setzeAuf(this.speicherpunkt); this.beiNeustart?.(); }
   }
 }

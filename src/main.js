@@ -83,7 +83,6 @@ $('nochmal').addEventListener('click', vonVorn);
 
 steuerung.beiNeustart = nachNeustart;
 steuerung.beiAbsturz = () => ton.absturz();
-steuerung.beiAufschlag = () => ton.aufschlag(boden.untergrundBei(steuerung.ort.x, steuerung.ort.z));
 mara.beiSchritt = (x, z, blick) => { spuren.setze(x, z, blick, boden); ton.schritt(x, z, steuerung.tempo, steuerung.ort); };
 mara.beiAtem = (ein, puste) => ton.atem(ein, puste);
 // Safari erlaubt Ton erst nach einer Berührung. Nach einem Anruf weckt ihn die nächste wieder auf.

@@ -1,10 +1,10 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = '68af6f1';
-const INFO = { nummer: '1.16', neues: 'Eis und Fels härter' };
+const VERSION = '7478061';
+const INFO = { nummer: '1.17', neues: 'Neuer Todesklang, wählbar' };
 const DATEIEN = {
-  'einstellungen.js': '20a0f51a11f5',
+  'einstellungen.js': '7d9b20b59e33',
   'figur/auge.webp': '163ea68c0d21',
   'figur/berg-abstand.bin': 'a76c75018744',
   'figur/berg-farbe.webp': 'e5fc7c2e43fe',
@@ -57,9 +57,8 @@ const DATEIEN = {
   'klang/stoff-2.mp3': '1abe064fa1b2',
   'klang/stoff-3.mp3': 'c16051c83280',
   'klang/stoff-4.mp3': '8340ac33b916',
-  'klang/tod-eis.mp3': 'faa25b00a5f9',
-  'klang/tod-schnee.mp3': '506e5aa277cb',
-  'klang/tod-stein.mp3': '0662bb48ffc0',
+  'klang/tod-chor.mp3': '861baeb5e1bf',
+  'klang/tod-herz.mp3': '8d6e390a3848',
   'landschaft/berge.bin': 'd167224caef0',
   'landschaft/berge.webp': '0b9b91ada20f',
   'landschaft/eis-gross-richtung.webp': '947894e664b1',
@@ -86,25 +85,25 @@ const DATEIEN = {
   'lib/three.core.js': '613e370f7663',
   'lib/three.module.js': '104f56145899',
   'manifest.json': '7f25fa2550cb',
-  'neuigkeiten.js': 'a2ecdbb62caf',
+  'neuigkeiten.js': '34fc2142bb45',
   'src/anzeige/betrachter.js': '266ff299b4bf',
   'src/anzeige/leistung.js': '806a4f1666ef',
   'src/anzeige/menue.js': 'cfd3d2fcdcdb',
   'src/app.js': '88d9b80208ab',
-  'src/boden.js': '9a1151563547',
+  'src/boden.js': '0af0b0914f67',
   'src/eingabe.js': '1c8323e931c5',
   'src/figur/bewegung.js': '28d5a4c150e9',
   'src/figur/kleidung.js': 'c0d9d08f4009',
   'src/figur/koerperfeld.js': 'e5c6bfbd2292',
   'src/figur/mara.js': 'e4f1bd42cfb0',
   'src/figur/schal.js': '76ac4a743720',
-  'src/figur/steuerung.js': 'b61db679e9c2',
+  'src/figur/steuerung.js': 'aa504aec4e81',
   'src/figur/stoffe.js': '97e6e80b652f',
   'src/grafik.js': '69cb49046184',
   'src/kamera.js': '3106916ed414',
-  'src/main.js': '93a4162487a3',
+  'src/main.js': '8863afb2bfe7',
   'src/speicher.js': '14760828b32f',
-  'src/ton.js': 'ff69b2277352',
+  'src/ton.js': '7cb7cb08a54b',
   'src/weg.js': '9c2c3197f1cd',
   'src/welt/atmosphaere.js': '8336a4ddaa12',
   'src/welt/eis.js': 'fac33d449c7b',
@@ -115,7 +114,7 @@ const DATEIEN = {
   'src/welt/spuren.js': 'b9bebe08d002',
   'src/welt/wetter.js': 'f2fc12d2251b',
   'texte.js': 'adf9b55c102e',
-  'src/version.js': '0c020fa3af88',
+  'src/version.js': '6e05b3864888',
 };
 /* LISTE-ENDE */
 
