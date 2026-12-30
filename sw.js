@@ -1,7 +1,7 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = '85a6cb7';
+const VERSION = '4c1b560';
 const INFO = { nummer: '1.11', neues: 'Stapfen, Sturz und Schal' };
 const DATEIEN = {
   'einstellungen.js': '20a0f51a11f5',
@@ -102,7 +102,7 @@ const DATEIEN = {
   'src/kamera.js': '3106916ed414',
   'src/main.js': '930d9e0e7271',
   'src/speicher.js': '14760828b32f',
-  'src/ton.js': '9ebb40f71fc6',
+  'src/ton.js': '0fb3dcfa8395',
   'src/weg.js': '9c2c3197f1cd',
   'src/welt/atmosphaere.js': '8336a4ddaa12',
   'src/welt/eis.js': 'fac33d449c7b',
@@ -113,7 +113,7 @@ const DATEIEN = {
   'src/welt/spuren.js': 'b9bebe08d002',
   'src/welt/wetter.js': 'f2fc12d2251b',
   'texte.js': 'adf9b55c102e',
-  'src/version.js': '74a960f61015',
+  'src/version.js': '10ea7cca0b95',
 };
 /* LISTE-ENDE */
 
