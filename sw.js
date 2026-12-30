@@ -1,8 +1,8 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = '4c1b560';
-const INFO = { nummer: '1.11', neues: 'Stapfen, Sturz und Schal' };
+const VERSION = '1deba36';
+const INFO = { nummer: '1.12', neues: 'Echte Schritte und Schrei' };
 const DATEIEN = {
   'einstellungen.js': '20a0f51a11f5',
   'figur/auge.webp': '163ea68c0d21',
@@ -44,20 +44,20 @@ const DATEIEN = {
   'klang/rutschen.mp3': '1c3f03382a0b',
   'klang/schreck-1.mp3': '1092b859224a',
   'klang/schreck-2.mp3': 'ba62d9f58616',
-  'klang/schrei.mp3': 'db45bbfa66fc',
-  'klang/schritt-1.mp3': '0b8417da4689',
-  'klang/schritt-2.mp3': 'c11ee4ff6ad3',
-  'klang/schritt-3.mp3': 'b0b20e1377f0',
-  'klang/schritt-4.mp3': 'bc603038781c',
-  'klang/schritt-5.mp3': 'c2e0d4b66041',
-  'klang/schritt-6.mp3': 'e1b12777063b',
-  'klang/schritt-7.mp3': 'a723a5df24da',
-  'klang/schritt-8.mp3': 'd3e1668ace9a',
+  'klang/schrei.mp3': 'b98174d32965',
+  'klang/schritt-1.mp3': 'd0bda9067934',
+  'klang/schritt-2.mp3': '28ce880c9e37',
+  'klang/schritt-3.mp3': 'f1eac7109c3d',
+  'klang/schritt-4.mp3': '5ca76e97c6fb',
+  'klang/schritt-5.mp3': '6522f7e5c6aa',
+  'klang/schritt-6.mp3': 'b146dd5f8f53',
+  'klang/schritt-7.mp3': 'da8165c796df',
+  'klang/schritt-8.mp3': 'b0d0d0e3ec93',
   'klang/stoff-1.mp3': 'fe475eb6e9ff',
   'klang/stoff-2.mp3': '1abe064fa1b2',
   'klang/stoff-3.mp3': 'c16051c83280',
   'klang/stoff-4.mp3': '8340ac33b916',
-  'klang/tod.mp3': '9b775c9c7878',
+  'klang/tod.mp3': 'aa5546de4679',
   'landschaft/berge.bin': 'd167224caef0',
   'landschaft/berge.webp': '0b9b91ada20f',
   'landschaft/eis-gross-richtung.webp': '947894e664b1',
@@ -84,7 +84,7 @@ const DATEIEN = {
   'lib/three.core.js': '613e370f7663',
   'lib/three.module.js': '104f56145899',
   'manifest.json': '7f25fa2550cb',
-  'neuigkeiten.js': '668f6c265702',
+  'neuigkeiten.js': '8ba057491413',
   'src/anzeige/betrachter.js': '266ff299b4bf',
   'src/anzeige/leistung.js': '806a4f1666ef',
   'src/anzeige/menue.js': 'cfd3d2fcdcdb',
@@ -96,7 +96,7 @@ const DATEIEN = {
   'src/figur/koerperfeld.js': 'e5c6bfbd2292',
   'src/figur/mara.js': 'e4f1bd42cfb0',
   'src/figur/schal.js': '76ac4a743720',
-  'src/figur/steuerung.js': '03ade6272a52',
+  'src/figur/steuerung.js': 'b61db679e9c2',
   'src/figur/stoffe.js': '97e6e80b652f',
   'src/grafik.js': '69cb49046184',
   'src/kamera.js': '3106916ed414',
@@ -113,7 +113,7 @@ const DATEIEN = {
   'src/welt/spuren.js': 'b9bebe08d002',
   'src/welt/wetter.js': 'f2fc12d2251b',
   'texte.js': 'adf9b55c102e',
-  'src/version.js': '10ea7cca0b95',
+  'src/version.js': '8a34eeaeaf72',
 };
 /* LISTE-ENDE */
 

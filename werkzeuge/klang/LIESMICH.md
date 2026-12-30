@@ -9,8 +9,8 @@
 
 | Datei in `klang/` | Woraus |
 |---|---|
-| `schritt-1` bis `-8` | berechneter Stoß und Knirschen, dazu `footstep_snow_00…` |
-| `schrei` | `scream-1`, tiefer gestimmt, mit Zittern und Echo |
+| `schritt-1` bis `-8` | `stapfen-1` bis `-8`, tiefer gestimmt, mit leisem Stoß |
+| `schrei` | `schrei-a`, mit Zittern und Echo (`schrei-b` und `-c` liegen zum Tauschen bereit) |
 | `tod` | ganz berechnet |
 | `stoff-…` | `cloth1` bis `cloth4` |
 | `ein-…`, `aus-…` | berechnetes Rauschen, Klangfarbe aus `breath-3` |
@@ -20,9 +20,14 @@
 
 ## Herkunft der Aufnahmen in `quellen/`
 
-Alle sind gemeinfrei (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/). Sie stammen aus dem npm-Paket
-`game-sound-effects` 0.2.6, das nur CC0-Klänge sammelt. Laut dessen Anleitung kommen sie von:
+Alle sind gemeinfrei (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/).
 
-- `footstep_snow_…`, `cloth…`: Kenney (https://kenney.nl), Sammlungen „Impact Sounds“ und „RPG Audio“
-- `ice-…`, `breath-3`, `scream-1`: OpenGameArt (https://opengameart.org)
-- `gasp-…`: Freesound (https://freesound.org), aus dem Datensatz FSD50K
+- `stapfen-…`: Schneeschritte von Corsica_S, geschnitten von Iwan „qubodup“ Gabovitch,
+  https://opengameart.org/content/42-snow-and-gravel-footsteps
+- `schrei-a`: AuraVoice (Sprecherin), https://opengameart.org/content/female-scream-1, etwas gedehnt
+- `schrei-b`: „Girl_Scream“ von tcrocker68 (https://www.freesound.org/people/tcrocker68/sounds/235592/),
+  aus der Sammlung https://opengameart.org/content/female-screams
+- `schrei-c`: pushkin (https://www.freesound.org/people/pushkin/sounds/241591/), gleiche Sammlung wie `schrei-b`
+- `cloth…`: Kenney (https://kenney.nl), „RPG Audio“
+- `ice-…`, `breath-3`: OpenGameArt (https://opengameart.org); `gasp-…`: Freesound (https://freesound.org), FSD50K.
+  Diese und `cloth…` stammen aus dem npm-Paket `game-sound-effects` 0.2.6, das nur CC0-Klänge sammelt.

@@ -3,7 +3,7 @@ import { reichweite } from '../boden.js';
 
 const SCHWERKRAFT = 11;
 const AUFSCHLAG_NACH = 1.3; // Sekunden fällt sie, dann der Aufschlag (das Bild wird schwarz)
-const SCHWARZ = 0.35;       // so lange bleibt es schwarz, bevor sie neu beginnt
+const SCHWARZ = 0.7;        // so lange bleibt es schwarz, bevor sie neu beginnt
 const ZU_STEIL = 0.95;      // so steil kommt sie nicht mehr hinauf (1 = 45 Grad)
 const RUTSCHT_AB = 1.0;     // so steil ist kein Halt mehr, wenn es darunter tief hinuntergeht
 const KOERPER = 0.32;       // Abstand zu Felsen in Metern

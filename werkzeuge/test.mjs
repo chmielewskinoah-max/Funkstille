@@ -162,7 +162,7 @@ async function teilSturz() {
     return aus;
   });
   pruefe('Über die Kante laufen führt zum Absturz', sturz.every((x) => x.gestuerzt), sturz.filter((x) => !x.gestuerzt).map((x) => x.ort).join(' '));
-  pruefe('Neustart nach Sturz und kurzem Schwarzbild', sturz.every((x) => x.neustart < 1.9), `${Math.max(...sturz.map((x) => x.neustart)).toFixed(2)} s`);
+  pruefe('Neustart nach Sturz und kurzem Schwarzbild', sturz.every((x) => x.neustart < 2.2), `${Math.max(...sturz.map((x) => x.neustart)).toFixed(2)} s`);
   pruefe('Neustart am letzten Speicherpunkt', sturz.every((x) => x.richtig && x.zahl));
 
 
@@ -202,10 +202,10 @@ async function teilSturz() {
     s.vonVorn(); s.setzeAuf(spiel.weg.start + 78); k.springe(s); e.stick.x = 1; for (let i = 0; i < 900 && s.modus !== 'faellt'; i++) schritt(1 / 60);
     e.stick.x = 0; for (let i = 0; i < 20; i++) schritt(1 / 60);
     menue.oeffne(); for (let i = 0; i < 200; i++) schritt(1 / 60);
-    const imMenue = weiss(); menue.schliesse(); for (let i = 0; i < 90; i++) schritt(1 / 60);
+    const imMenue = weiss(); menue.schliesse(); for (let i = 0; i < 130; i++) schritt(1 / 60);
     return { imMenue, danach: weiss(), modus: s.modus };
   });
-  pruefe('Menü mitten im Sturz hinterlässt kein weißes Bild', !blende.imMenue && !blende.danach && blende.modus === 'geht');
+  pruefe('Menü mitten im Sturz hinterlässt kein schwarzes Bild', !blende.imMenue && !blende.danach && blende.modus === 'geht');
 
   // --- Controller (nachgestellt) ---
   const pad = await seite.evaluate(() => {
@@ -334,7 +334,7 @@ async function teilSchal() {
     return { l, schwarz };
   });
   pruefe('Nach dem Neustart liegt der Schal sofort richtig', e.l < 2.5, e.l.toFixed(2));
-  pruefe('Kurz schwarzes Bild vor dem Neustart', e.schwarz > 0.25 && e.schwarz < 0.5, e.schwarz.toFixed(2));
+  pruefe('Kurz schwarzes Bild vor dem Neustart', e.schwarz > 0.6 && e.schwarz < 0.85, e.schwarz.toFixed(2));
 }
 
 async function teilApp() {
