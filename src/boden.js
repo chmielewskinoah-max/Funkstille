@@ -31,8 +31,9 @@ export function reichweite(h, dx, dz) {
 }
 
 export class Boden {
-  constructor(weg, level, sonne) {
-    this.weg = weg;
+  /** ultra = mit den schrofferen Felsen der Grafikstufe „Ultra“. Weg, Kante und Steuerung sind in beiden Ausführungen gleich. */
+  constructor(weg, level, sonne, ultra = false) {
+    this.weg = weg; this.ultra = ultra;
     const p = {};
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (let s = weg.start - 12; s <= weg.ende + 14; s += 1) {
@@ -50,13 +51,20 @@ export class Boden {
     this.felsen = this.setzeFelsen(level);
     this.H = new Float32Array(this.nx * this.nz);
     for (let j = 0, k = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++, k++) this.H[k] = this.formel(this.X[i], this.Z[j]);
-    // Jeder Felsen lehnt sich an den Hang. Wo er trotzdem in der Luft hinge, kommt er weg.
-    this.felsen = this.felsen.filter((f) => this.lehneAn(f) < f.groesse * 0.75 || !f.wild);
-    this.felsen.push(...this.setzeWandfelsen(level));
-    this.felsen.push(...this.setzeGeroell());
+    if (ultra) {
+      // Jeder Felsen lehnt sich an den Hang. Wo er trotzdem in der Luft hinge, kommt er weg.
+      this.felsen = this.felsen.filter((f) => this.lehneAn(f) < f.groesse * 0.75 || !f.wild);
+      this.felsen.push(...this.setzeWandfelsen(level));
+      this.felsen.push(...this.setzeGeroell());
+    } else {
+      // An senkrechten Wänden halten keine losen Brocken
+      this.felsen = this.felsen.filter((f) => !f.wild || this.haengt(f) < f.groesse * f.hoch * 0.6);
+      for (const f of this.felsen) f.oben = { x: 0, y: 1, z: 0 };
+    }
     this.haeufeSchnee();
     if (level.zelt) this.ebneZeltplatz(level.zelt);
-    for (const f of this.felsen) f.y = this.hoehe(f.x, f.z) + f.groesse * f.hoch * f.oben.y * (f.tief ?? (f.groesse < 0.45 ? 0.12 : f.wild ? -0.12 : 0.12)) - f.schief * f.groesse * (f.wild ? 0.5 : 0.3);
+    for (const f of this.felsen) f.y = !ultra ? this.hoehe(f.x, f.z) + f.groesse * f.hoch * (f.groesse < 0.45 ? 0.12 : f.wild ? -0.12 : -0.02) - (f.wild ? 0 : Math.max(0, this.haengt(f) - f.groesse * f.hoch * 0.5) * 0.6)
+      : this.hoehe(f.x, f.z) + f.groesse * f.hoch * f.oben.y * (f.tief ?? (f.groesse < 0.45 ? 0.12 : f.wild ? -0.12 : 0.12)) - f.schief * f.groesse * (f.wild ? 0.5 : 0.3);
     this.hindernisse = this.felsen.filter((f) => f.groesse > 0.3 && f.abstand < 14).map((f) => ({ x: f.x, z: f.z, r: f.groesse * 0.86, f }));
     this.backeLicht(sonne);
   }
@@ -120,7 +128,7 @@ export class Boden {
       this.weg.bei(s, p);
       liste.push({ x: p.x + p.rx * q, z: p.z + p.rz * q, groesse, hoch, dreh: rauschen(saat * 3.1, 4.4) * 6.28, art: Math.floor(rauschen(saat * 7.7, 1.1) * 3.99), abstand: Math.abs(q), wild });
     };
-    level.felsen.forEach((f, i) => dazu(start + f.nach, f.seite, f.groesse, f.hoch ?? 1, i + 1, false));
+    level.felsen.filter((f) => this.ultra || !f.nurUltra).forEach((f, i) => dazu(start + f.nach, f.seite, f.groesse, f.hoch ?? 1, i + 1, false));
     // Kleinere Brocken: am Fuß der Wände und verstreut am Hang
     const N = 250;
     for (let i = 0; i < N; i++) {
@@ -137,6 +145,14 @@ export class Boden {
       dazu(start - 30 + z(1) * (this.weg.ende - start + 95), -(12 + z(2) * 48), 3 + z(3) ** 2 * 7, 1.1 + z(4) * 0.9, i + 300, true);
     }
     return liste;
+  }
+
+  /** Wie tief es am Rand des Felsens auf der Talseite hinuntergeht */
+  haengt(f) {
+    const mitte = this.hoehe(f.x, f.z), r = f.groesse * 0.95;
+    let tief = 0;
+    for (let i = 0; i < 8; i++) tief = Math.max(tief, mitte - this.hoehe(f.x + Math.cos(i * 0.785) * r, f.z + Math.sin(i * 0.785) * r));
+    return tief;
   }
 
   /** Kippt den Felsen so, dass sein Fuß am Hang aufliegt (f.oben = wohin er zeigt). Ergebnis: Lücke, die am Rand noch bleibt, in Metern */
@@ -245,6 +261,8 @@ export class Boden {
   }
 
   hoehe(x, z) { return this.lies(this.H, x, z); }
+  /** Oberkante des Schnees: Höhe des Bodens und die Wehe an der Kante darauf (nur „Ultra“, siehe kante.js). Hier stehen Füße und Spuren */
+  schnee(x, z) { return this.wehe ? this.hoehe(x, z) + this.lies(this.wehe, x, z) : this.hoehe(x, z); }
   /** 0 = im Schatten der Felsen, 1 = in der Sonne */
   sonneBei(x, z) { return this.lies(this.sonne, x, z); }
   /** wie frei die Stelle liegt: 1 = offen, kleiner = zwischen Felsen und Wänden */

@@ -35,11 +35,24 @@ bild.shadowMap.type = THREE.PCFShadowMap;
 const landschaft = ladeLandschaft(); // lädt schon, während der Rest rechnet
 const szene = new THREE.Scene();
 const weg = new Weg(LEVEL1);
-const boden = new Boden(weg, LEVEL1, sonnenRichtung);
 const luft = new Atmosphaere(szene);
 const wetter = new Wetter(szene);
-const gelaende = erstelleGelaende(boden, weg, LEVEL1, await landschaft), kulisse = erstelleKulisse(await landschaft);
-szene.add(kulisse, gelaende);
+const bilder = await landschaft, kulisse = erstelleKulisse(bilder);
+szene.add(kulisse);
+// Die Landschaft gibt es in zwei Ausführungen: normal und „Ultra“. Gebaut wird nur, was gebraucht wird; einmal gebaut, bleibt sie im Speicher.
+const ausfuehrungen = {};
+let boden, gelaende;
+function waehleLandschaft() {
+  const ultra = GRAFIK_LANDSCHAFT.ultra[werte.grafikLandschaft];
+  if (boden?.ultra === ultra) return false;
+  if (!ausfuehrungen[ultra]) { const b = new Boden(weg, LEVEL1, sonnenRichtung, ultra); ausfuehrungen[ultra] = { b, g: erstelleGelaende(b, weg, LEVEL1, bilder) }; }
+  if (gelaende) szene.remove(gelaende);
+  ({ b: boden, g: gelaende } = ausfuehrungen[ultra]);
+  szene.add(gelaende);
+  U.uUltra.value = ultra ? 1 : 0; U.uHoehen.value = gelaende.userData.schnee.karte; U.uHoehenFeld.value.copy(gelaende.userData.schnee.feld);
+  return true;
+}
+waehleLandschaft();
 const spuren = new Spuren(szene), brocken = new Brocken(szene);
 const mara = await ladeMara(LEVEL1.kleidung);
 szene.add(mara.objekt, mara.schal);
@@ -91,7 +104,7 @@ for (const art of ['pointerup', 'touchend', 'click', 'keydown']) addEventListene
 
 // ---------- Hilfen ----------
 const EINSINKEN = 0.03; // Meter: so tief stehen die Stiefel im Schnee
-const hoeheBei = (x, z) => boden.hoehe(x, z) - EINSINKEN;
+const hoeheBei = (x, z) => boden.schnee(x, z) - EINSINKEN;
 /** Spuren, die zeigen, woher Mara gekommen ist */
 function alteSpuren() {
   spuren.leeren();
@@ -117,6 +130,7 @@ new ResizeObserver(groesse).observe($('bild'));
 beiAenderung((k) => { if (!k || k === 'aufloesung' || k === 'autoAufloesung') groesse(); });
 
 function grafik() {
+  if (waehleLandschaft()) { steuerung.boden = kamera.boden = ton.boden = boden; steuerung.ort.y = steuerung.modus === 'geht' ? boden.schnee(steuerung.ort.x, steuerung.ort.z) : steuerung.ort.y; alteSpuren(); }
   const m = werte.grafikMara, l = werte.grafikLandschaft, L = GRAFIK_LANDSCHAFT;
   mara.grafik(m); schattenGroesse(betrachter.haupt, GRAFIK_MARA.studioSchatten[m]);
   wetter.grafik(L.flocken[l], L.schwaden[l]); schattenGroesse(luft.sonne, L.schatten[l]); U.uFeinBis.value = L.feinBis[l];
@@ -206,4 +220,4 @@ const app = starteApp({
 $('updateknopf').addEventListener('click', async () => (await app)?.knopf());
 
 // Für automatische Tests
-window.spiel = { steuerung, kamera, wetter, luft, weg, boden, werte, eingabe, menue, bild, leistung, szene, schritt, mara, betrachter, ton, get lage() { return lage; } };
+window.spiel = { steuerung, kamera, wetter, luft, weg, get boden() { return boden; }, werte, eingabe, menue, bild, leistung, szene, schritt, mara, betrachter, ton, get lage() { return lage; } };

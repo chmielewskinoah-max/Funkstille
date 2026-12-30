@@ -28,7 +28,7 @@ export class Steuerung {
   setzeAuf(s) {
     const p = this.weg.bei(s, {});
     this.s = s;
-    this.ort.x = p.x; this.ort.z = p.z; this.ort.y = this.boden.hoehe(p.x, p.z);
+    this.ort.x = p.x; this.ort.z = p.z; this.ort.y = this.boden.schnee(p.x, p.z);
     this.blick = Math.atan2(p.tx, p.tz);
     this.vx = this.vz = this.vy = 0; this.tempo = 0;
     this.modus = 'geht'; this.fallZeit = 0; this.aufgeschlagen = false; this.rutscht = 0;
@@ -111,7 +111,7 @@ export class Steuerung {
     this.s = p.s;
     this.tempo = Math.hypot(this.vx, this.vz);
     if (this.tempo > 0.12) this.blick += winkel(Math.atan2(this.vx, this.vz) - this.blick) * glatt(7, dt);
-    o.y += (this.boden.hoehe(o.x, o.z) - o.y) * glatt(18, dt);
+    o.y += (this.boden.schnee(o.x, o.z) - o.y) * glatt(18, dt);
 
     for (const s of this.weg.speicherpunkte) if (p.s >= s && s > this.speicherpunkt) this.speicherpunkt = s;
     if (!this.amEnde && p.s >= this.weg.ende - 0.5) this.amEnde = true;

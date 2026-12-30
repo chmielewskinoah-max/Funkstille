@@ -16,8 +16,8 @@ export const EINSTELLUNGEN = {
   // ---------- Grafik (was die Stufen genau bewirken, steht in src/grafik.js) ----------
   grafikMara: { gruppe: 'Grafik', name: 'Mara', wert: 2, wertHandy: 1, stufen: ['Niedrig', 'Mittel', 'Hoch'],
     hilfe: 'Haare, Pelz und Schatten. Das Gesicht bleibt immer gleich.' },
-  grafikLandschaft: { gruppe: 'Grafik', name: 'Landschaft', wert: 2, wertHandy: 1, stufen: ['Niedrig', 'Mittel', 'Hoch'],
-    hilfe: 'Schneetreiben, Schatten, ferne Berge und feine Details an Fels und Eis.' },
+  grafikLandschaft: { gruppe: 'Grafik', name: 'Landschaft', wert: 2, wertHandy: 1, stufen: ['Niedrig', 'Mittel', 'Hoch', 'Ultra'],
+    hilfe: 'Schneetreiben, Schatten, Berge und feine Details. Ultra: schroffere Felsen, Geröll und Eiszapfen, braucht am meisten Leistung.' },
   schatten: { gruppe: 'Grafik', name: 'Schatten', wert: true,
     hilfe: 'Ausschalten spart Leistung.' },
   aufloesung: { gruppe: 'Grafik', name: 'Bildschärfe', wert: 1.5, min: 0.75, max: 2, schritt: 0.25,

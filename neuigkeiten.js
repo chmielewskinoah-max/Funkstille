@@ -5,6 +5,7 @@
 //  Danach wie immer: node werkzeuge/app-bauen.mjs
 // ============================================================
 export const NEUIGKEITEN = [
+  { version: '1.22', text: 'Ultra-Stufe, Schnee ohne Naht' },
   { version: '1.21', text: 'Schroffe Felsen, brüchige Kante' },
   { version: '1.20', text: 'Lager feiner ausgearbeitet' },
   { version: '1.19', text: 'Kessel entfernt' },

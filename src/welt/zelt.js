@@ -306,23 +306,25 @@ export function erstelleZelt(boden, { drehung, lagerfeuer = true }, felsen) {
     }), schnee, { schatten: false });
   }
   // Schneewehe rundherum: am Eingang flach, hinten und auf der Wetterseite hoch
-  const R = 20, U = 120, ort = [], index = [], licht = [];
+  const R = 20, U = 120, ort = [], index = [], licht = [], hangN = [], ausUm = [], DREH = new THREE.Quaternion().setFromAxisAngle(OBEN, -gruppe.rotation.y), gf = {};
   for (let j = 0; j <= R; j++) for (let i = 0; i <= U; i++) {
     const w = (i / U) * Math.PI * 2, q = j / R, c = Math.cos(w), s = Math.sin(w), k = (c ** 4 + s ** 4) ** 0.25;
     const hinten = 0.5 + 0.5 * s, wetter = Math.max(0, c), tuer = 1 - glatt(0.55, 0.95, -s);
     const weit = 0.10 + q * (0.45 + 0.65 * hinten + 0.4 * wetter + 0.35 * rauschen(w * 3.1, 8.8));
     const px = (c / k) * (BREIT + weit), pz = (s / k) * (LANG + weit);
     const berg = (0.04 + 0.18 * hinten * hinten + 0.09 * wetter * wetter + 0.08 * rauschen(w * 5, 1.4)) * tuer * Math.sin(Math.PI * Math.min(1, q * 0.8 + 0.2)) + (rauschen(px * 6, pz * 6) - 0.5) * 0.035;
-    ort.push(px, Math.min(grund(px, pz), 0.14 + 0.1 * (1 - q)) + berg * (1 - q ** 3) - 0.01 - 0.06 * q, pz);
-    // Sonne und offener Himmel wie am Hang darunter, sonst sieht man den Rand
+    const aus = 1 - glatt(0.30, 0.94, q); // läuft außen ganz flach in die Schneedecke aus
+    ort.push(px, Math.min(grund(px, pz), 0.14 + 0.1 * (1 - q)) + (berg + 0.012) * aus - 0.012, pz);
+    // Sonne, offener Himmel und am Rand auch die Lichtrichtung wie am Hang darunter, sonst sieht man eine Naht
     gruppe.localToWorld(welt.set(px, 0, pz));
-    const g = boden.stelle(boden.Z, welt.z) * boden.nx + boden.stelle(boden.X, welt.x); licht.push(boden.sonne[g], boden.offen[g]);
+    licht.push(boden.sonneBei(welt.x, welt.z), boden.offenBei(welt.x, welt.z)); boden.gefaelle(welt.x, welt.z, gf); hangN.push(V(-gf.x, 1, -gf.z).normalize().applyQuaternion(DREH)); ausUm.push(aus);
     if (i < U && j < R) { const n = j * (U + 1) + i; index.push(n, n + 1, n + U + 1, n + 1, n + U + 2, n + U + 1); }
   }
   const wehe = new THREE.BufferGeometry();
   wehe.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); wehe.setIndex(index); wehe.computeVertexNormals();
+  { const n = wehe.attributes.normal, v = V(); hangN.forEach((h, i) => { v.fromBufferAttribute(n, i).lerp(h, 1 - ausUm[i]).normalize(); n.setXYZ(i, v.x, v.y, v.z); }); }
   wehe.setAttribute('licht', new THREE.Float32BufferAttribute(licht, 2));
-  const weheNetz = new THREE.Mesh(wehe, mitAtmosphaere(new THREE.MeshLambertMaterial(), { art: 'hang', licht: true })); weheNetz.receiveShadow = true; gruppe.add(weheNetz);
+  const weheNetz = new THREE.Mesh(wehe, mitAtmosphaere(new THREE.MeshLambertMaterial(), { art: 'hang', licht: true, ultra: boden.ultra })); weheNetz.receiveShadow = true; gruppe.add(weheNetz);
 
   // ---------- Packtasche ----------
   {

@@ -84,9 +84,10 @@ export const NAH_KOPF = /* glsl */`
   uniform sampler2D uSchnee, uFelswand, uEisfall;
   const vec2 WIND_U = vec2(0.90, 0.436), WIND_V = vec2(-0.436, 0.90); // Rippeln laufen mit dem Wind
   vec3 schneeFarbe(float hoch, float oben) { return mix(vec3(0.68, 0.81, 0.92), vec3(0.86, 0.94, 1.0), smoothstep(0.25, 0.95, oben)) * (0.91 + 0.13 * hoch); }
+  uniform float uUltra; // 1 = Grafikstufe „Ultra“
   // Warmer, dunkler Fels: helle Bruchkanten, dunkle Fugen, rostige und graue Stellen
   vec3 felsFarbe(float ton, float rost, float tief) {
-    vec3 c = mix(vec3(0.112, 0.106, 0.103), vec3(0.430, 0.408, 0.384), ton);
+    vec3 c = mix(mix(vec3(0.085, 0.080, 0.078), vec3(0.112, 0.106, 0.103), uUltra), mix(vec3(0.405, 0.385, 0.362), vec3(0.430, 0.408, 0.384), uUltra), ton);
     c = mix(c, c * vec3(1.15, 0.99, 0.80), smoothstep(0.52, 0.80, rost) * 0.6);
     c = mix(c, vec3(dot(c, vec3(0.4))) * vec3(0.95, 1.0, 1.06), smoothstep(0.50, 0.25, rost) * 0.7);
     return c * (0.28 + 0.72 * tief);
@@ -142,36 +143,47 @@ export const HANG = NAH_ANFANG + /* glsl */`
     bau = mix(bau, vec4(0.5, 0.5, b2.ba), schraeg); wand = mix(wand, vec4(0.5, 0.5, w2.ba), schraeg);
   }
   vec2 kF = (bau.rg - 0.5) * 2.0 + (wand.rg - 0.5) * 1.7;
+  vec4 korn = vec4(0.5, 0.5, 1.0, 0.5);
+  #ifdef ULTRA
   // Aus der Nähe noch eine Stufe feiner: Risse, Körner, Bruchkanten
-  vec4 korn = vec4(0.5, 0.5, 1.0, 0.5); float ganzNah = steil * (1.0 - smoothstep(min(10.0, uFeinBis * 0.6), min(20.0, uFeinBis + 0.001), vViewPosition.z));
+  float ganzNah = steil * (1.0 - smoothstep(min(10.0, uFeinBis * 0.6), min(20.0, uFeinBis + 0.001), vViewPosition.z));
   if (ganzNah > 0.0) {
     vec2 wO = schraeg > 0.5 ? vWeltOrt.xz : seit > 0.5 ? vWeltOrt.zy + 3.7 : vWeltOrt.xy, gX = dFdx(vWeltOrt.xz), gY = dFdy(vWeltOrt.xz), hh = vec2(dFdx(vWeltOrt.y), dFdy(vWeltOrt.y));
     vec2 kx = schraeg > 0.5 ? gX : seit > 0.5 ? vec2(gX.y, hh.x) : vec2(gX.x, hh.x), ky = schraeg > 0.5 ? gY : seit > 0.5 ? vec2(gY.y, hh.y) : vec2(gY.x, hh.y);
     const float f3 = 1.13; korn = mix(korn, textureGrad(uFelswand, wO * f3, kx * f3, ky * f3), ganzNah);
     kF += (korn.rg - 0.5) * 1.6;
   }
+  #endif
   float oben = nW.y + (bau.g - 0.5) * 0.25;
   float kahl = oben + (grob.b - 0.5) * 0.34 + (0.5 - bau.a) * 0.26 + (0.5 - wand.a) * 0.12 + (fleck.a - 0.5) * 0.16;
+  #ifdef ULTRA
+    kahl += vLicht.z * 0.9; // an der Kante liegt immer Schnee (siehe kante.js)
+  #endif
   float fels = smoothstep(0.67, 0.60, kahl);
   fels *= 1.0 - smoothstep(0.78, 0.88, nW.y);
   fels *= 1.0 - treiben;
-  #ifdef NUR_SCHNEE
-    fels = 0.0;
-  #endif
   vec4 s1 = texture2D(uSchnee, oW * 0.37), s2 = texture2D(uSchnee, oW * 0.083 + 0.21);
+  #ifdef ULTRA
   // Steiler Schnee: das Muster kommt von der Seite, sonst zieht es lange Streifen
   float hangSchnee = smoothstep(0.80, 0.66, nW.y);
   if (hangSchnee > 0.0) { vec2 sO = (seit > 0.5 ? vWeltOrt.zy : vWeltOrt.xy) * vec2(0.37, 0.30); s1 = mix(s1, texture2D(uSchnee, sO), hangSchnee); s2 = mix(s2, texture2D(uSchnee, sO * 0.23 + 0.21), hangSchnee); }
+  #endif
   float hoch = s1.a * 0.6 + s2.a * 0.4;
+  #ifdef ULTRA
   vec3 felsF = felsFarbe(clamp(bau.a * 0.40 + wand.a * 0.45 + (korn.a - 0.5) * 0.45 + (fleck.a - 0.5) * 0.5 + (grob.a - 0.5) * 0.4, 0.0, 1.0), grob.b * 0.6 + fleck.b * 0.4, bau.b * wand.b * mix(1.0, korn.b, 0.8));
+  #else
+  vec3 felsF = felsFarbe(clamp(bau.a * 0.40 + wand.a * 0.45 + (fleck.a - 0.5) * 0.5 + (grob.a - 0.5) * 0.4, 0.0, 1.0), grob.b * 0.6 + fleck.b * 0.4, bau.b * wand.b);
+  #endif
   // Reif und feiner Flugschnee auf dem Fels
   float reif = smoothstep(0.50, 0.85, fleck.a * 0.55 + wand.a * 0.25 + kF.y * 0.55 + grob.a * 0.25) * 0.45;
   felsF = mix(felsF, vec3(0.66, 0.72, 0.77), reif);
   diffuseColor.rgb *= mix(schneeFarbe(hoch, nW.y), felsF, fels);
   float schneeig = 1.0 - fels; glitzern = s1.b * schneeig; mulde = mix(0.80 + 0.32 * hoch, 0.35 + 0.65 * bau.b * wand.b * korn.b, fels);
+  #ifdef ULTRA
   blank = fels * (1.0 - reif * 2.0) * smoothstep(0.35, 0.70, grob.a + (korn.a - 0.5) * 0.4);
   float kanteNah = (1.0 - smoothstep(9.0, 22.0, vViewPosition.z)) * smoothstep(0.0, 0.2, steil);
   if (kanteNah > 0.0) nW = normalize(mix(nW, mitKante(nW, smoothstep(0.54, 0.76, kahl) * 0.06), kanteNah));
+  #endif
   vec2 k = ((s1.rg - 0.5) * mix(0.35, 1.05, smoothstep(0.30, 0.70, grob.a)) + (s2.rg - 0.5) * 0.55) * schneeig * (1.0 - treiben * 0.7);
   kF *= fels * 0.85; kS *= fels * 0.85;
   nW = normalize(nW + vec3(k.x * WIND_U.x + k.y * WIND_V.x, 0.0, k.x * WIND_U.y + k.y * WIND_V.y) + mix(vec3(kF.x, kF.y, 0.0), vec3(0.0, kF.y, kF.x), seit) + vec3(kS.x, 0.0, kS.y));
@@ -204,27 +216,40 @@ export const BLOCK = NAH_ANFANG + /* glsl */`
   // Am Fuß der Felsen ist Schnee angeweht
   vec2 hu = (vWeltOrt.xz - uHoehenFeld.xy) * uHoehenFeld.zw;
   float ueberBoden = abs(hu.x - 0.5) < 0.5 && abs(hu.y - 0.5) < 0.5 ? vWeltOrt.y - textureLod(uHoehen, hu, 0.0).r : 9.0;
+  float bodenEben = 1.0;
+  #ifdef ULTRA
   // An Wänden bleibt am Fuß kein Schnee liegen: dort gibt es keinen Saum
   vec2 hx = vec2(0.6 * uHoehenFeld.z, 0.0), hz = vec2(0.0, 0.6 * uHoehenFeld.w);
-  float bodenEben = 1.0;
   if (ueberBoden < 0.7) bodenEben = 1.2 / length(vec3(textureLod(uHoehen, hu + hx, 0.0).r - textureLod(uHoehen, hu - hx, 0.0).r, 1.2, textureLod(uHoehen, hu + hz, 0.0).r - textureLod(uHoehen, hu - hz, 0.0).r));
   ueberBoden *= bodenEben;
+  #endif
   float fuss = 0.04 + 0.30 * clamp(fleck.a * 0.7 + grob.b * 0.4 + nW.y * 0.3 - 0.25, 0.0, 1.0); fuss *= 0.35 + 0.65 * smoothstep(0.0, 0.4, nGrob.y); fuss = (1.0 - smoothstep(fuss * 0.55, fuss, ueberBoden)) * smoothstep(0.66, 0.82, bodenEben); // an senkrechtem Stein nur ein schmaler Saum
   weiss = max(weiss, fuss);
+  #ifdef ULTRA
   vec3 felsF = felsFarbe(clamp(0.12 + ton.r * 0.66 + (wand.a - 0.5) * 0.18 + (korn.a - 0.5) * 0.55 + (fleck.a - 0.5) * 0.35 + (grob.a - 0.5) * 0.3, 0.0, 1.0), grob.b * 0.45 + fleck.b * 0.55, wand.b * mix(1.0, korn.b, 0.85));
+  #else
+  vec3 felsF = felsFarbe(clamp(0.12 + ton.r * 0.66 + (wand.a - 0.5) * 0.18 + (korn.a - 0.5) * 0.35 + (fleck.a - 0.5) * 0.45 + (grob.a - 0.5) * 0.3, 0.0, 1.0), grob.b * 0.45 + fleck.b * 0.55, wand.b);
+  #endif
   vec4 s1 = texture2D(uSchnee, oW * 0.37);
   s1 = mix(vec4(0.5, 0.5, 0.3, 0.6), s1, smoothstep(0.35, 0.75, nGrob.y)); // an steilen Stellen würde das Muster Streifen ziehen
   diffuseColor.rgb *= mix(felsF, schneeFarbe(s1.a, max(nW.y, 0.35)), weiss);
   float schneeig = weiss; glitzern = s1.b * liegt;
+  #ifdef ULTRA
   mulde = mix(ton.g * mix(1.0, korn.b, 0.4), 0.55 + 0.45 * ton.g, max(liegt, fuss));
   mulde *= 1.0 - 0.45 * smoothstep(0.30, 0.385, oben) * (1.0 - liegt); // unter der Schneekante ist es dunkler
   blank = (1.0 - min(1.0, weiss * 1.5)) * smoothstep(0.35, 0.70, grob.a + (korn.a - 0.5) * 0.4);
   vec2 kF = ((wand.rg - 0.5) * 1.3 + (korn.rg - 0.5) * 2.1) * (1.0 - weiss);
+  #else
+  mulde = mix(ton.g, 0.55 + 0.45 * ton.g, max(liegt, fuss));
+  vec2 kF = ((wand.rg - 0.5) * 1.2 + (korn.rg - 0.5) * 1.3) * (1.0 - weiss);
+  #endif
   vec2 k = (s1.rg - 0.5) * 0.9 * liegt;
   nW = mix(nW, nGrob, liegt * 0.45); nW = mix(nW, vec3(0.0, 1.0, 0.0), fuss * 0.75);
   nW = normalize(nW + vec3(k.x * WIND_U.x + k.y * WIND_V.x, 0.0, k.x * WIND_U.y + k.y * WIND_V.y) + mix(vec3(kF.x, kF.y, 0.0), vec3(0.0, kF.y, kF.x), seit));
+  #ifdef ULTRA
   float kanteNah = 1.0 - smoothstep(9.0, 22.0, vViewPosition.z);
   if (kanteNah > 0.0) nW = normalize(mix(nW, mitKante(nW, dicke * 0.05), kanteNah * (1.0 - rand) * (1.0 - fuss)));
+  #endif
 ` + NAH_ENDE;
 
 /** Ferne Berge: Grate, Rinnen und Schnee stecken im Bild, dazu feiner Fels aus der Kachel. uMass = Wiederholungen je Meter */
