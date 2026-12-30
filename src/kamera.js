@@ -1,4 +1,5 @@
 // Third-Person-Kamera: folgt Mara, schaut am Weg entlang, lässt sich drehen, wackelt im Wind.
+import { reichweite } from './boden.js';
 import * as THREE from '../lib/three.module.js';
 
 const glatt = (rate, dt) => 1 - Math.exp(-rate * dt);
@@ -42,7 +43,7 @@ export class SpielKamera {
       for (const h of this.boden.hindernisse) {
         if (!h.f || h.r < 0.8) continue;
         const oben = h.f.y + h.f.groesse * h.f.hoch * 0.85;
-        if (y < oben + 0.2 && (x - h.x) ** 2 + (z - h.z) ** 2 < (h.r * 0.95 + 0.25) ** 2) return Math.max(0.3, (i - 1.2) / 14);
+        if (y < oben + 0.2 && (x - h.x) ** 2 + (z - h.z) ** 2 < (reichweite(h, x - h.x, z - h.z) * 0.95 + 0.25) ** 2) return Math.max(0.3, (i - 1.2) / 14);
       }
     }
     return 1;

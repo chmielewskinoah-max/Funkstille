@@ -6,6 +6,7 @@ import { rauschen, schichten, kanten, weich, mische } from './welt/rauschen.js';
 const FEIN = 0.42, WACHSTUM = 1.13;
 const RAND = { links: 230, rechts: 230, vorn: 330, hinten: 190 };
 const TALBODEN = -135;
+const WIND = { x: 0.86, z: 0.51 }; // wohin der Sturm weht (wie in src/welt/wetter.js)
 
 function achse(von, bis, feinVon, feinBis) {
   const a = [];
@@ -14,6 +15,14 @@ function achse(von, bis, feinVon, feinBis) {
   const b = [];
   for (let v = feinVon, w = FEIN; v > von;) { w *= WACHSTUM; v -= w; b.push(v); }
   return Float32Array.from([...b.reverse(), ...a]);
+}
+
+/** Wie weit ein Hindernis in Richtung (dx, dz) reicht. Felsen haben dafür einen gemessenen Umriss, alles andere ist rund. */
+export function reichweite(h, dx, dz) {
+  const u = h.umriss;
+  if (!u) return h.r;
+  const w = (Math.atan2(dz, dx) / (2 * Math.PI) + 1) * u.length, i = Math.floor(w), t = w - i;
+  return u[i % u.length] * (1 - t) + u[(i + 1) % u.length] * t;
 }
 
 export class Boden {
@@ -141,6 +150,19 @@ export class Boden {
         if (a < 1) this.H[j * this.nx + i] += (1 - a * a) ** 2 * Math.min(0.8, f.groesse * 0.28);
       }
     }
+    // Der Wind bläst vor den Felsen eine Mulde aus und legt dahinter eine lange Schneefahne ab
+    const { x: wx, z: wz } = WIND;
+    for (const f of this.felsen) {
+      if (f.groesse < 0.9 || f.abstand > 14) continue;
+      const g = Math.min(f.groesse, 3), R = g * 4.5, i0 = this.stelle(this.X, f.x - R), i1 = this.stelle(this.X, f.x + R) + 1, j0 = this.stelle(this.Z, f.z - R), j1 = this.stelle(this.Z, f.z + R) + 1;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const x = this.X[i], z = this.Z[j], l = ((x - f.x) * wx + (z - f.z) * wz) / g, q = ((z - f.z) * wx - (x - f.x) * wz) / g;
+        let weit = 1e9; for (const p of this.linie) weit = Math.min(weit, (x - p.x) ** 2 + (z - p.z) ** 2);
+        const breit = 0.75 - 0.10 * Math.max(0, l), fahne = 0.24 * weich(0.2, 1.1, l) * weich(4.2, 1.2, l) * Math.exp(-((q / breit) ** 2));
+        const ring = Math.hypot(l, q), mulde = 0.13 * Math.exp(-(((ring - 1.15) / 0.28) ** 2)) * weich(0.1, -0.7, l / Math.max(ring, 0.01));
+        this.H[j * this.nx + i] += (fahne - mulde) * g * weich(0.4, 2.2, Math.sqrt(weit)); // der Weg selbst bleibt frei
+      }
+    }
   }
 
   ebneZeltplatz({ nach, seite }) {
@@ -225,6 +247,11 @@ export class Boden {
         zu += Math.min(1, m / 1.6);
       }
       this.offen[k] = 1 - 0.62 * zu / 8;
+    }
+    // Dicht am Felsen kommt weniger Himmelslicht an
+    for (const f of grosse) {
+      const R = f.groesse * 1.7, i0 = this.stelle(X, f.x - R), i1 = this.stelle(X, f.x + R) + 1, j0 = this.stelle(Z, f.z - R), j1 = this.stelle(Z, f.z + R) + 1;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.offen[j * nx + i] *= 0.62 + 0.38 * weich(0.85, 1.7, Math.hypot(X[i] - f.x, Z[j] - f.z) / f.groesse);
     }
     for (const f of this.felsen) {
       const y = f.y + f.groesse * f.hoch * 0.7;

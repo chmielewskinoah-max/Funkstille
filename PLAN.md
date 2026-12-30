@@ -9,11 +9,13 @@ Nach jedem Schritt wird auf dem iPad getestet. Erst danach kommt der nächste.
 | 1b | Neues Gelände nach deinen Referenzbildern: Berghang statt Schneeband, Felsen, Start in einer Rinne mit Zelt, tiefe Sonne | fertig |
 | 1c | Kamera rundherum drehbar, Bild bis zum unteren Rand, Hängegletscher und gefrorene Wasserfälle am Übergang, neuer Berghang mit Gletscher gegenüber | fertig |
 | 2 | Mara: Gesicht und Figur nach deinen Bildern, zwei Outfits, neuer Gang, Ansicht „Mara ansehen“ | fertig |
-| 2b | Maras Gesicht direkt nach den Bildern, freundlicher Blick, Brauen, Lippen mit sichtbaren Schneidezähnen, offenes Haar, lockerer Schlauchschal, neue Skibrille | fertig, wartet auf deinen Test |
+| 2b | Maras Gesicht direkt nach den Bildern, freundlicher Blick, Brauen, Lippen mit sichtbaren Schneidezähnen, offenes Haar, lockerer Schlauchschal, neue Skibrille | fertig |
 | 2c | Grafikstufen (Niedrig, Mittel, Hoch) für Mara und Landschaft, Werte in `src/grafik.js` | fertig, läuft mit 60 FPS auf „Hoch“ |
-| 2d | Bergausrüstung: Rucksack liegt am Rücken an, Kragen und Halstuch geschlossen, Antenne drückt in den Kragen, Brustgurt endet an den Trägern, Eispickel aus blankem Stahl, Schal als echtes Tuch, das außen anliegt, Hose hinten runder | fertig, wartet auf deinen Test |
+| 2d | Bergausrüstung: Rucksack liegt am Rücken an, Kragen und Halstuch geschlossen, Antenne drückt in den Kragen, Brustgurt endet an den Trägern, Eispickel aus blankem Stahl, Schal als echtes Tuch, das außen anliegt, Hose hinten runder | fertig |
+| 2e | Schnee und Felsen am Weg: kantige Felsen mit Rissen und Schnee darauf, feiner Windschnee, Schneefahnen hinter den Felsen, tiefe Fußspuren | fertig, wartet auf deinen Test |
+| 2f | Berge im Hintergrund und Sturm: schönere Gipfel, Nebel, ziehender Schnee, Licht | offen |
 | 3 | Funkspruch mit Untertiteln, Windböen, dichterer Sturm, Windgeräusche | offen |
 | 4 | Balancierstelle über dem Abgrund | offen |
 | 5 | Kletterstelle mit Eispickel | offen |
 | 6 | Vorsprung mit Blick auf den Weiterweg | offen |
-| 7 | Landschaft im Detail: Felsen, Schnee, Fußspuren, Licht | offen |
+| 7 | Landschaft: letzter Feinschliff | offen |

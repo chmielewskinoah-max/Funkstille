@@ -1,4 +1,6 @@
 // Wie sich Mara bewegt: gehen, Felsen ausweichen, abrutschen, stürzen, neu starten. Keine Grafik.
+import { reichweite } from '../boden.js';
+
 const SCHWERKRAFT = 11;
 const NEUSTART_NACH = 1.05; // Sekunden bis zum Neustart nach einem Absturz
 const ZU_STEIL = 0.95;      // so steil kommt sie nicht mehr hinauf (1 = 45 Grad)
@@ -82,7 +84,7 @@ export class Steuerung {
 
     // An Felsen entlanggleiten
     for (const f of this.boden.hindernisse) {
-      const dx = o.x - f.x, dz = o.z - f.z, r = f.r + KOERPER, d2 = dx * dx + dz * dz;
+      const dx = o.x - f.x, dz = o.z - f.z, r = reichweite(f, dx, dz) + KOERPER, d2 = dx * dx + dz * dz;
       if (d2 >= r * r) continue;
       const d = Math.sqrt(d2) || 0.01, nx = dx / d, nz = dz / d, v = this.vx * nx + this.vz * nz;
       o.x = f.x + nx * r; o.z = f.z + nz * r;

@@ -9,6 +9,7 @@ import { Atmosphaere, U, sonnenRichtung } from './welt/atmosphaere.js';
 import { Wetter } from './welt/wetter.js';
 import { Spuren } from './welt/spuren.js';
 import { erstelleGelaende } from './welt/gelaende.js';
+import { ladeLandschaft } from './welt/oberflaeche.js';
 import { erstelleKulisse } from './welt/kulisse.js';
 import { ladeMara } from './figur/mara.js';
 import { Steuerung } from './figur/steuerung.js';
@@ -29,13 +30,14 @@ bild.toneMapping = THREE.ACESFilmicToneMapping;
 bild.shadowMap.enabled = true;
 bild.shadowMap.type = THREE.PCFShadowMap;
 
+const landschaft = ladeLandschaft(); // lädt schon, während der Rest rechnet
 const szene = new THREE.Scene();
 const weg = new Weg(LEVEL1);
 const boden = new Boden(weg, LEVEL1, sonnenRichtung);
 const luft = new Atmosphaere(szene);
 const wetter = new Wetter(szene);
 const kulisse = erstelleKulisse();
-szene.add(kulisse, erstelleGelaende(boden, weg, LEVEL1));
+szene.add(kulisse, erstelleGelaende(boden, weg, LEVEL1, await landschaft));
 const spuren = new Spuren(szene);
 const mara = await ladeMara(LEVEL1.kleidung);
 szene.add(mara.objekt, mara.schal);
@@ -78,10 +80,11 @@ $('start').addEventListener('click', losgehen);
 $('nochmal').addEventListener('click', vonVorn);
 
 steuerung.beiNeustart = nachNeustart;
-mara.beiSchritt = (x, z, blick) => spuren.setze(x, z, blick, hoeheBei);
+mara.beiSchritt = (x, z, blick) => spuren.setze(x, z, blick, boden);
 
 // ---------- Hilfen ----------
-const hoeheBei = (x, z) => boden.hoehe(x, z);
+const EINSINKEN = 0.03; // Meter: so tief stehen die Stiefel im Schnee
+const hoeheBei = (x, z) => boden.hoehe(x, z) - EINSINKEN;
 /** Spuren, die zeigen, woher Mara gekommen ist */
 function alteSpuren() {
   spuren.leeren();
@@ -89,11 +92,11 @@ function alteSpuren() {
   for (let i = 26; i > 0; i--) {
     weg.bei(weg.start - 0.3 - i * 0.62, p);
     const q = (i % 2 ? 0.1 : -0.1) + Math.sin(i * 0.5) * 0.25;
-    spuren.setze(p.x + p.rx * q, p.z + p.rz * q, Math.atan2(p.tx, p.tz), hoeheBei);
+    spuren.setze(p.x + p.rx * q, p.z + p.rz * q, Math.atan2(p.tx, p.tz), boden, 0.9 - i * 0.022); // ältere sind schon halb zugeweht
   }
 }
 function figurSetzen() {
-  mara.objekt.position.set(steuerung.ort.x, steuerung.ort.y, steuerung.ort.z);
+  mara.objekt.position.set(steuerung.ort.x, steuerung.ort.y - EINSINKEN, steuerung.ort.z);
   mara.objekt.rotation.y = steuerung.blick;
 }
 function groesse() {

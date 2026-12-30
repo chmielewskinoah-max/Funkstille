@@ -28,6 +28,9 @@ Knopf daneben gelb: **Jetzt aktualisieren**. Ohne Antippen wechselt es beim näc
 | Der rote Schal | `src/figur/schal.js` |
 | Maras Form: Gesicht, Körper, Schnitt der Kleidung | `werkzeuge/figur/`, siehe `LIESMICH.md` dort |
 | Ansicht „Mara ansehen“ | `src/anzeige/betrachter.js` |
+| Aussehen von Schnee und Fels am Weg | `src/welt/oberflaeche.js` |
+| Fußspuren | `src/welt/spuren.js` |
+| Formen der Felsen | `werkzeuge/landschaft/`, siehe `LIESMICH.md` dort |
 | Lauftempo, Kanten, Absturz und Neustart | `src/figur/steuerung.js` |
 | Kamera | `src/kamera.js` |
 | Himmel, Sonne, Nebel, Farbstimmung | `src/welt/atmosphaere.js` |
@@ -64,5 +67,6 @@ Automatischer Test: `node werkzeuge/test.mjs` (braucht Playwright).
 
 - **Three.js** (3D-Technik, auch der `GLTFLoader`): MIT-Lizenz, siehe `lib/THREE-LIZENZ.txt`
 - **Barlow** und **Barlow Condensed** (Schrift): SIL Open Font License, siehe `lib/schrift/LIZENZ.txt`
+- **Schnee und Felsen**: für dieses Spiel ausgerechnet (`werkzeuge/landschaft/`), ohne fremde Bilder oder Modelle.
 - **Mara**: Der Grundkörper kommt von **MakeHuman** und ist gemeinfrei (CC0), siehe `figur/LIZENZ-MakeHuman.txt`. Haare, Kleidung und Ausrüstung sind für dieses Spiel gebaut. Gesichtsform und Gesichtshaut sind nach zwei eigenen, mit ChatGPT erstellten Bildern einer erfundenen Person gemacht.
 - Landschaft, Schnee und Muster berechnet das Spiel selbst, das App-Symbol ist selbst gezeichnet.

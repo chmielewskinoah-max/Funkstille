@@ -174,7 +174,7 @@ async function teilSturz() {
       let gestuerzt = false, drin = 0; e.stick.x = seite; e.stick.y = 0.35;
       for (let i = 0; i < 480; i++) {
         schritt(1 / 60); gestuerzt ||= s.modus === 'faellt';
-        for (const h of boden.hindernisse) drin = Math.max(drin, h.r - Math.hypot(s.ort.x - h.x, s.ort.z - h.z));
+        for (const h of boden.hindernisse) drin = Math.max(drin, (h.umriss ? Math.min(...h.umriss) : h.r) - Math.hypot(s.ort.x - h.x, s.ort.z - h.z));
       }
       const hoch = s.ort.y - weg.bei(s.s, {}).y;
       e.stick.x = 0; e.stick.y = 0;
@@ -183,6 +183,19 @@ async function teilSturz() {
     return aus;
   });
   pruefe('Felswände halten auf', wand.length === 0, wand.join(' | '));
+  // Der unsichtbare Umriss, der Mara aufhält, muss zum sichtbaren Stein passen
+  const stein = await seite.evaluate(() => {
+    const { szene, boden, weg } = spiel, V = spiel.kamera.kamera.position.constructor, m = szene.matrix.clone(), p = new V(), aus = []; let geprueft = 0, imWeg = 9, leer = 0;
+    const linie = []; for (let q = weg.start; q <= weg.ende; q += 0.5) linie.push({ ...weg.bei(q, {}) });
+    const felsen = []; szene.traverse((o) => { if (o.name !== 'felsen') return; const n = o.geometry.attributes.normal; for (let i = 0; i < n.count; i++) if (p.fromBufferAttribute(n, i).length() < 0.8) leer++; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); const h = boden.hindernisse.find((q) => q.umriss && Math.hypot(q.x - m.elements[12], q.z - m.elements[14]) < 0.001); if (!h) continue;
+      const a = o.geometry.attributes.position, punkte = []; for (let j = 0; j < a.count; j++) { p.fromBufferAttribute(a, j).applyMatrix4(m); const hoch = p.y - boden.hoehe(p.x, p.z); if (hoch > 0.15 && hoch < 1.7) { punkte.push([p.x, p.z]); for (const l of linie) imWeg = Math.min(imWeg, Math.hypot(l.x - p.x, l.z - p.z)); } } felsen.push({ h, punkte }); } });
+    for (const { h, punkte } of felsen) for (let w = 0; w < 12; w++) { // jeder Außenpunkt muss innerhalb des Umrisses liegen
+      const c = Math.cos(w * Math.PI / 6), d = Math.sin(w * Math.PI / 6); let weit = 0; for (const [x, z] of punkte) if (Math.abs((x - h.x) * d - (z - h.z) * c) < 0.12 && (x - h.x) * c + (z - h.z) * d > 0) weit = Math.max(weit, Math.hypot(x - h.x, z - h.z));
+      const n = h.umriss.length, r = Math.max(h.umriss[w * n / 12], 0); geprueft++; if (weit > r + 0.3) aus.push(`${h.x.toFixed(0)}/${h.z.toFixed(0)}: ${(weit - r).toFixed(2)}`); }
+    return { aus, geprueft, imWeg, leer };
+  });
+  pruefe('Felsen haben überall eine Lichtrichtung (sonst schwarze Dreiecke)', stein.leer === 0, `${stein.leer} Ecken ohne`);
+  pruefe('Umriss der Felsen passt zum sichtbaren Stein, Weg ist frei', stein.geprueft > 200 && !stein.aus.length && stein.imWeg > 1.2, `${stein.geprueft} Richtungen, ${stein.imWeg.toFixed(1)} m Platz ${stein.aus.slice(0, 5).join(' ')}`);
 
   const blende = await seite.evaluate(() => {
     const { steuerung: s, kamera: k, eingabe: e, schritt, menue } = spiel, weiss = () => document.getElementById('blende').classList.contains('zu');
