@@ -1,4 +1,4 @@
 // Wird automatisch geschrieben von werkzeuge/app-bauen.mjs
-export const VERSION = '6ed4b10';
-export const NUMMER = '1.20';
-export const NEUES = 'Lager feiner ausgearbeitet';
+export const VERSION = '067093a';
+export const NUMMER = '1.21';
+export const NEUES = 'Schroffe Felsen, brüchige Kante';

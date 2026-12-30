@@ -8,7 +8,8 @@ import { Boden } from './boden.js';
 import { Atmosphaere, U, sonnenRichtung } from './welt/atmosphaere.js';
 import { Wetter } from './welt/wetter.js';
 import { Spuren } from './welt/spuren.js';
-import { erstelleGelaende } from './welt/gelaende.js';
+import { Brocken } from './welt/kante.js';
+import { erstelleGelaende, zeigeSteine } from './welt/gelaende.js';
 import { ladeLandschaft } from './welt/oberflaeche.js';
 import { erstelleKulisse } from './welt/kulisse.js';
 import { ladeMara } from './figur/mara.js';
@@ -39,7 +40,7 @@ const luft = new Atmosphaere(szene);
 const wetter = new Wetter(szene);
 const gelaende = erstelleGelaende(boden, weg, LEVEL1, await landschaft), kulisse = erstelleKulisse(await landschaft);
 szene.add(kulisse, gelaende);
-const spuren = new Spuren(szene);
+const spuren = new Spuren(szene), brocken = new Brocken(szene);
 const mara = await ladeMara(LEVEL1.kleidung);
 szene.add(mara.objekt, mara.schal);
 const steuerung = new Steuerung(weg, boden);
@@ -82,7 +83,7 @@ $('start').addEventListener('click', losgehen);
 $('nochmal').addEventListener('click', vonVorn);
 
 steuerung.beiNeustart = nachNeustart;
-steuerung.beiAbsturz = () => ton.absturz();
+steuerung.beiAbsturz = () => { ton.absturz(); brocken.wirf(steuerung.ort, steuerung.hinab.x, steuerung.hinab.z, 75, 0.20, 2.2); };
 mara.beiSchritt = (x, z, blick) => { spuren.setze(x, z, blick, boden); ton.schritt(x, z, steuerung.tempo, steuerung.ort); };
 mara.beiAtem = (ein, puste) => ton.atem(ein, puste);
 // Safari erlaubt Ton erst nach einer Berührung. Nach einem Anruf weckt ihn die nächste wieder auf.
@@ -137,7 +138,7 @@ function schritt(dt) {
   wetter.aktualisiere(dt, werte, kamera.kamera.position, boden);
   if (!menue.offen) {
     steuerung.aktualisiere(dt, spielt ? eingabe : STILL, kamera.richtung ?? steuerung.blick, werte);
-    figurSetzen();
+    figurSetzen(); brocken.aktualisiere(dt, steuerung, boden);
     zielZeit = steuerung.amEnde && steuerung.modus === 'geht' ? zielZeit + dt : 0;
     if (lage === 'spiel' && zielZeit > ENDTAFEL_NACH) zeigeLage('ende');
   }
@@ -148,6 +149,7 @@ function schritt(dt) {
   ton.wechsle(menue.offen ? 'menue' : 'draussen');
   ton.aktualisiere(dt, werte, wetter.wind, steuerung.ort, kamera.richtung ?? steuerung.blick);
   luft.aktualisiere(dt, werte, wetter.wind, kamera.anker, kamera.kamera);
+  zeigeSteine(gelaende, kamera.kamera.position, GRAFIK_LANDSCHAFT.steineBis[werte.grafikLandschaft]);
   U.uFigurSonne.value += (boden.sonneBei(steuerung.ort.x, steuerung.ort.z) - U.uFigurSonne.value) * Math.min(1, dt * 5);
   bild.toneMappingExposure = werte.helligkeit;
 }

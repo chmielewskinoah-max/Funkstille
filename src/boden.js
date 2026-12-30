@@ -6,6 +6,11 @@ import { rauschen, schichten, kanten, weich, mische } from './welt/rauschen.js';
 const FEIN = 0.42, WACHSTUM = 1.13;
 const RAND = { links: 230, rechts: 230, vorn: 330, hinten: 190 };
 const TALBODEN = -135;
+// Die Kante zum Abgrund. Wie leicht Mara dort fällt, regelt „Absturzgefahr“ in einstellungen.js.
+const KANTE = {
+  neigung: [0.32, 0.70],   // ab der ersten Zahl gibt der Schnee nach, ab der zweiten ist kein Halt mehr (1 = 45 Grad)
+  tiefe: [2.4, 3.4],       // so viele Meter muss es auf den nächsten 3,5 Metern dafür hinuntergehen
+};
 const WIND = { x: 0.86, z: 0.51 }; // wohin der Sturm weht (wie in src/welt/wetter.js)
 
 function achse(von, bis, feinVon, feinBis) {
@@ -45,11 +50,13 @@ export class Boden {
     this.felsen = this.setzeFelsen(level);
     this.H = new Float32Array(this.nx * this.nz);
     for (let j = 0, k = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++, k++) this.H[k] = this.formel(this.X[i], this.Z[j]);
-    // An senkrechten Wänden halten keine losen Brocken
-    this.felsen = this.felsen.filter((f) => !f.wild || this.haengt(f) < f.groesse * f.hoch * 0.6);
+    // Jeder Felsen lehnt sich an den Hang. Wo er trotzdem in der Luft hinge, kommt er weg.
+    this.felsen = this.felsen.filter((f) => this.lehneAn(f) < f.groesse * 0.75 || !f.wild);
+    this.felsen.push(...this.setzeWandfelsen(level));
+    this.felsen.push(...this.setzeGeroell());
     this.haeufeSchnee();
     if (level.zelt) this.ebneZeltplatz(level.zelt);
-    for (const f of this.felsen) f.y = this.hoehe(f.x, f.z) + f.groesse * f.hoch * (f.groesse < 0.45 ? 0.12 : f.wild ? -0.12 : -0.02) - (f.wild ? 0 : Math.max(0, this.haengt(f) - f.groesse * f.hoch * 0.5) * 0.6);
+    for (const f of this.felsen) f.y = this.hoehe(f.x, f.z) + f.groesse * f.hoch * f.oben.y * (f.tief ?? (f.groesse < 0.45 ? 0.12 : f.wild ? -0.12 : 0.12)) - f.schief * f.groesse * (f.wild ? 0.5 : 0.3);
     this.hindernisse = this.felsen.filter((f) => f.groesse > 0.3 && f.abstand < 14).map((f) => ({ x: f.x, z: f.z, r: f.groesse * 0.86, f }));
     this.backeLicht(sonne);
   }
@@ -132,18 +139,65 @@ export class Boden {
     return liste;
   }
 
-  /** Wie tief es am Rand des Felsens auf der Talseite hinuntergeht */
-  haengt(f) {
-    const mitte = this.hoehe(f.x, f.z), r = f.groesse * 0.95;
-    let tief = 0;
-    for (let i = 0; i < 8; i++) tief = Math.max(tief, mitte - this.hoehe(f.x + Math.cos(i * 0.785) * r, f.z + Math.sin(i * 0.785) * r));
-    return tief;
+  /** Kippt den Felsen so, dass sein Fuß am Hang aufliegt (f.oben = wohin er zeigt). Ergebnis: Lücke, die am Rand noch bleibt, in Metern */
+  lehneAn(f) {
+    const r = f.groesse * 0.9, mitte = this.hoehe(f.x, f.z), rand = [];
+    let gx = 0, gz = 0, luecke = 0;
+    for (let i = 0; i < 8; i++) {
+      const c = Math.cos(i * 0.785), s = Math.sin(i * 0.785), h = this.hoehe(f.x + c * r, f.z + s * r) - mitte;
+      rand.push([c, s, h]); gx += c * h / (4 * r); gz += s * h / (4 * r);
+    }
+    const steil = Math.hypot(gx, gz) || 1e-6, winkel = Math.atan(steil), kipp = Math.min(winkel * (f.wild ? 0.92 : 0.7), f.wild ? 1.3 : 0.42);
+    f.oben = { x: -gx / steil * Math.sin(kipp), y: Math.cos(kipp), z: -gz / steil * Math.sin(kipp) };
+    f.schief = Math.min(2.2, Math.tan(winkel - kipp));
+    for (const [c, s, h] of rand) luecke = Math.max(luecke, (gx * c + gz * s) * r - h);
+    return luecke;
+  }
+
+  /** Blöcke und Pfeiler, die aus den Wänden am Weg herausragen. Ohne sie wären die Wände glatt. */
+  setzeWandfelsen(level) {
+    const liste = [], p = {}, start = this.weg.start, N = 3600, eis = (level.eis ?? []).flatMap((e) => e.punkte);
+    const zelt = level.zelt && this.weg.bei(start + level.zelt.nach, {});
+    const zx = zelt ? zelt.x + zelt.rx * level.zelt.seite : 1e9, zz = zelt ? zelt.z + zelt.rz * level.zelt.seite : 1e9;
+    for (let i = 0; i < N; i++) {
+      const z = (k) => rauschen(i * 7.31 + k * 13.7, k * 5.3 + 90.5);
+      this.weg.bei(start - 15 + (i * 0.6180339 % 1) * (this.weg.ende - start + 45), p);
+      const seite = i % 5 < 3 ? -1 : 1, wand = (seite < 0 ? p.links : p.rechts) > 0, platz = seite < 0 ? p.platzL : p.platzR;
+      const q = platz + 1.0 + z(1) ** 1.35 * (wand ? 17 : 9), g = mische(2.3, 0.45, Math.min(1, (i / N) ** 0.5 * 1.15)) * (0.75 + 0.5 * z(2)) * (0.75 + q * 0.05); // erst die großen, dann füllen kleine die Lücken
+      const f = { x: p.x + p.rx * q * seite, z: p.z + p.rz * q * seite, groesse: g, hoch: 0.75 + z(3) * 0.65, dreh: z(4) * 6.28, art: Math.floor(z(5) * 11.9), abstand: q, wild: true, wand: true, tief: -0.22 + 0.30 * z(6) };
+      if (q - g < platz + 0.7) continue;
+      const steil = this.gefaelle(f.x, f.z, {}).steil;
+      if (steil < 0.85 || steil > 5) continue;
+      if (!wand && this.hoehe(f.x, f.z) > p.y - 2.2 - g) continue;                    // am Abgrund nur weit unter der Kante, dort hält nichts auf
+      if (Math.hypot(f.x - zx, f.z - zz) < 1.7 + g) continue; // Platz für das Zelt
+      if (eis.some(([ex, ez, halb]) => Math.hypot(f.x - ex, f.z - ez) < halb + g + 1.5)) continue;
+      if ([...this.felsen, ...liste].some((a) => a.groesse > 0.3 && Math.hypot(a.x - f.x, a.z - f.z) < (a.groesse + g) * (a.wand ? 0.60 : 0.42))) continue;
+      if (this.linie.some((l) => Math.hypot(l.x - f.x, l.z - f.z) < g + 2.0)) continue; // der Weg macht Kurven
+      if (this.lehneAn(f) < g * 0.8) liste.push(f);
+    }
+    return liste;
+  }
+
+  /** Kleine Steine, die am Fuß der Felsen im Schnee liegen */
+  setzeGeroell() {
+    const liste = [];
+    this.felsen.forEach((a, n) => {
+      if (a.groesse < 0.55 || a.abstand > (a.wand ? 7 : 13)) return;
+      const anzahl = 1 + Math.floor(rauschen(n * 2.7, 71.3) * 5);
+      for (let i = 0; i < anzahl; i++) {
+        const z = (k) => rauschen(n * 3.91 + i * 11.3 + k * 6.7, k * 4.1 + 130.5), w = z(1) * 12.6, r = a.groesse * (0.95 + z(2) * 0.55) + 0.15, g = 0.06 + z(3) ** 3 * 0.38;
+        const f = { x: a.x + Math.cos(w) * r, z: a.z + Math.sin(w) * r, groesse: g, hoch: 0.7 + z(4) * 0.5, dreh: z(5) * 6.28, art: Math.floor(z(6) * 11.9), abstand: a.abstand, wild: true, tief: 0.02 + 0.2 * z(7) };
+        if (this.gefaelle(f.x, f.z, {}).steil > 1.1 || this.linie.some((l) => Math.hypot(l.x - f.x, l.z - f.z) < 1.1 + g * 2)) continue;
+        this.lehneAn(f); liste.push(f);
+      }
+    });
+    return liste;
   }
 
   haeufeSchnee() {
     // An jedem größeren Felsen sammelt sich etwas Schnee
     for (const f of this.felsen) {
-      if (f.groesse < 0.6 || f.abstand > 16) continue;
+      if (f.groesse < 0.6 || f.abstand > 16 || f.wand) continue;
       const R = f.groesse * 2.1, i0 = this.stelle(this.X, f.x - R), i1 = this.stelle(this.X, f.x + R) + 1, j0 = this.stelle(this.Z, f.z - R), j1 = this.stelle(this.Z, f.z + R) + 1;
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const a = Math.hypot(this.X[i] - f.x, this.Z[j] - f.z) / R;
@@ -153,7 +207,7 @@ export class Boden {
     // Der Wind bläst vor den Felsen eine Mulde aus und legt dahinter eine lange Schneefahne ab
     const { x: wx, z: wz } = WIND;
     for (const f of this.felsen) {
-      if (f.groesse < 0.9 || f.abstand > 14) continue;
+      if (f.groesse < 0.9 || f.abstand > 14 || f.wand) continue;
       const g = Math.min(f.groesse, 3), R = g * 4.5, i0 = this.stelle(this.X, f.x - R), i1 = this.stelle(this.X, f.x + R) + 1, j0 = this.stelle(this.Z, f.z - R), j1 = this.stelle(this.Z, f.z + R) + 1;
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const x = this.X[i], z = this.Z[j], l = ((x - f.x) * wx + (z - f.z) * wz) / g, q = ((z - f.z) * wx - (x - f.x) * wz) / g;
@@ -205,6 +259,14 @@ export class Boden {
     return aus;
   }
 
+  /** Wie nah ist der Abgrund? 0 = sicher, 1 = kein Halt mehr. g = gefaelle() an dieser Stelle, gefahr = 0 bis 1 (0.5 = normal) */
+  abgrund(x, z, g = this.gefaelle(x, z), gefahr = 0.5) {
+    const [n0, n1] = KANTE.neigung, [t0, t1] = KANTE.tiefe, mal = 1.4 - 0.8 * gefahr;
+    if (g.steil < n0 * mal) return 0;
+    const tiefe = this.hoehe(x, z) - this.hoehe(x - g.x / g.steil * 3.5, z - g.z / g.steil * 3.5), stufe = (v) => Math.min(1, Math.max(0, v));
+    return stufe((g.steil / mal - n0) / (n1 - n0)) * stufe((tiefe / mal - t0) / (t1 - t0));
+  }
+
   // ---------- Licht einmal vorausberechnen: kostet im Spiel keine Leistung ----------
   backeLicht(sonne) {
     const { X, Z, H, nx, nz } = this, n = nx * nz;
@@ -220,7 +282,7 @@ export class Boden {
       }
       return weich(-0.03, 0.09, k);
     };
-    const grosse = this.felsen.filter((f) => f.groesse > 0.5);
+    const grosse = this.felsen.filter((f) => f.groesse > (f.wand ? 1.1 : 0.5));
     const hinterFels = (x, y, z, selbst) => {
       let k = 1;
       for (const f of grosse) {

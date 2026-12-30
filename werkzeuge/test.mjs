@@ -9,7 +9,7 @@ import { starte } from './server.mjs';
 import { baue, OBEN, ORDNER } from './app-bauen.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const PORT = 8077;
+const PORT = 20000 + process.pid % 20000 * 2; // je Lauf ein eigener, so können mehrere Testläufe nebeneinander laufen
 const server = await starte(PORT);
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const meldungen = [];
@@ -157,11 +157,21 @@ async function teilSturz() {
       while (s.modus !== 'faellt' && t < 12) { schritt(1 / 60); t += 1 / 60; }
       const bisSturz = t; e.stick.x = 0; let u = 0;
       while (s.modus === 'faellt' && u < 6) { schritt(1 / 60); u += 1 / 60; }
-      aus.push({ ort: `${start}/${seite}`, gestuerzt: bisSturz < 12, neustart: u, richtig: Math.abs(s.s - soll) < 0.01, zahl: [s.ort.x, s.ort.y, s.ort.z].every(Number.isFinite) });
+      aus.push({ ort: `${start}/${seite}`, zeit: bisSturz, gestuerzt: bisSturz < 12, neustart: u, richtig: Math.abs(s.s - soll) < 0.01, zahl: [s.ort.x, s.ort.y, s.ort.z].every(Number.isFinite) });
     }
     return aus;
   });
   pruefe('Über die Kante laufen führt zum Absturz', sturz.every((x) => x.gestuerzt), sturz.filter((x) => !x.gestuerzt).map((x) => x.ort).join(' '));
+  pruefe('An der Kante bricht der Schnee schnell weg', sturz.every((x) => x.zeit < 5), sturz.map((x) => `${x.ort} ${x.zeit.toFixed(1)} s`).join(', '));
+  const gefahr = await seite.evaluate(() => {
+    const { steuerung: s, boden, weg, schritt, eingabe: e, werte: w, szene } = spiel, p = weg.bei(weg.start + 52, {}), g = {}, erst = [0, 0.5, 1].map((f) => { for (let q = 0; q < 9; q += 0.05) if (boden.abgrund(p.x + p.rx * q, p.z + p.rz * q, boden.gefaelle(p.x + p.rx * q, p.z + p.rz * q, g), f) >= 1) return q; return 99; });
+    // Wer nur kurz zu nah herankommt und sofort umdreht, kann sich retten
+    s.vonVorn(); s.setzeAuf(weg.start + 52); spiel.kamera.springe(s); e.stick.x = 1; let t = 0; while (s.rutscht < 0.15 && s.modus === 'geht' && t < 8) { schritt(1 / 60); t += 1 / 60; }
+    const brocken = szene.getObjectByName('brocken').count; e.stick.x = -1; for (let i = 0; i < 90; i++) schritt(1 / 60); e.stick.x = 0;
+    return { erst, gerettet: s.modus === 'geht' && s.rutscht === 0, brocken };
+  });
+  pruefe('Regler Absturzgefahr verschiebt die Kante', gefahr.erst[0] > gefahr.erst[1] && gefahr.erst[1] > gefahr.erst[2] && gefahr.erst[2] > 0.8, gefahr.erst.map((q) => q.toFixed(1)).join(' / ') + ' m');
+  pruefe('Wer an der Kante sofort umdreht, rettet sich', gefahr.gerettet);
   pruefe('Neustart nach Sturz und kurzem Schwarzbild', sturz.every((x) => x.neustart < 2.2), `${Math.max(...sturz.map((x) => x.neustart)).toFixed(2)} s`);
   pruefe('Neustart am letzten Speicherpunkt', sturz.every((x) => x.richtig && x.zahl));
 

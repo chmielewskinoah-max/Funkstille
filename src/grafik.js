@@ -12,6 +12,7 @@ export const GRAFIK_LANDSCHAFT = {
   flocken: [0.45, 0.70, 1],          // Anteil der Schneeflocken
   schwaden: [4, 7, 11],              // Anzahl der großen Schneeschwaden
   schatten: [512, 1024, 1024],       // Schärfe der Schatten draußen
+  steineBis: [18, 32, 48],           // bis zu dieser Entfernung (Meter) sind kleine Steine zu sehen
   grobeBerge: [['gipfel', 'bergketten', 'gegenhang'], ['bergketten'], []], // diese fernen Berge bekommen nur ein Viertel der Dreiecke
   feinBis: [0, 14, 1e6],             // bis zu dieser Entfernung (Meter) haben Fels und Eis feine Körnung
 };

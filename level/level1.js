@@ -43,7 +43,7 @@ export const LEVEL1 = {
 
     // 4. Luftiger Übergang: es geht auf beiden Seiten hinunter
     { x: -3.6, y: 6.5,  z: -65,  platz: [1.8, 1.8], links: -1.5, rechts: -1.6, kamera: { abstand: 1.35, hoehe: 1.3, seite: 0 } },
-    { x: -2.6, y: 7.1,  z: -77,  platz: [1.2, 1.2], links: -1.8, rechts: -2.0, kamera: { abstand: 1.35, hoehe: 1.25, seite: 0 } },
+    { x: -2.6, y: 7.1,  z: -77,  platz: [1.7, 1.7], links: -1.8, rechts: -2.0, kamera: { abstand: 1.35, hoehe: 1.25, seite: 0 } },
 
     // 5. Wieder am Fels entlang, steiler hinauf in den Sattel
     { x: 2.4,  y: 8.6,  z: -88,  platz: [2.2, 2.0], links: 1.6, rechts: -1.5, speicherpunkt: true },
@@ -89,6 +89,12 @@ export const LEVEL1 = {
     { nach: 118, seite: 5.6,  groesse: 2.8, hoch: 1.5 },
     { nach: 131, seite: 5.0,  groesse: 3.4, hoch: 1.6 },
     { nach: 134, seite: -5.4, groesse: 3.8, hoch: 1.7 },
+    // Blöcke am Fuß der Wand hinter dem Zelt (am Ende der Liste, damit die Formen der anderen gleich bleiben)
+    { nach: 10.9, seite: -4.3, groesse: 0.75, hoch: 1.1 },
+    { nach: 12.1, seite: -4.1, groesse: 0.95, hoch: 1.2 },
+    { nach: 13.5, seite: -4.2, groesse: 0.8,  hoch: 0.9 },
+    { nach: 14.7, seite: -4.1, groesse: 0.8,  hoch: 1.0 },
+    { nach: 12.9, seite: -5.1, groesse: 1.0,  hoch: 1.4 },
   ],
 
   // Eis an den Wänden. Jeder Punkt: [x, z, halbe Breite, Dicke], von oben nach unten.

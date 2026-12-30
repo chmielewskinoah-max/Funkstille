@@ -64,6 +64,8 @@ export const EINSTELLUNGEN = {
     hilfe: 'Höchstes Tempo bei voll gedrücktem Joystick.' },
   gehHilfe: { gruppe: 'Figur', name: 'Geh-Hilfe', wert: 0.5, min: 0, max: 1, schritt: 0.05,
     hilfe: 'Lenkt Mara sanft zur Mitte des Weges. 0 = aus.' },
+  absturzgefahr: { gruppe: 'Figur', name: 'Absturzgefahr', wert: 0.5, min: 0, max: 1, schritt: 0.1,
+    hilfe: 'Wie leicht der Schnee an der Kante unter Mara wegbricht.' },
 
   // ---------- Technik ----------
   fpsAnzeige: { gruppe: 'Technik', name: 'FPS anzeigen', wert: true,

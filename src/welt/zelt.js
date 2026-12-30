@@ -326,7 +326,9 @@ export function erstelleZelt(boden, { drehung, lagerfeuer = true }, felsen) {
 
   // ---------- Packtasche ----------
   {
-    const TL = 0.74, TR = 0.165, lage = { ort: stelle(-1.12, -1.55, 0.115), dreh: [0, 0.62, 0.02] };
+    const TL = 0.74, TR = 0.165, px = -1.34, pz = -1.66, dreh = -0.93, ax = Math.cos(dreh) * TL / 2, az = -Math.sin(dreh) * TL / 2;
+    // liegt quer, damit man sie als Tasche erkennt, passt sich dem Hang an und ist etwas eingesunken
+    const lage = { ort: stelle(px, pz, 0.040), dreh: [0, dreh, Math.atan2(grund(px + ax, pz + az) - grund(px - ax, pz - az), TL)] };
     const umfang = (b) => (1 - Math.abs(2 * b - 1) ** 7) ** 0.42;                       // rundliche Enden
     const punkt = (a, b, mehr = 0) => {
       const w = -a * Math.PI * 2 - Math.PI / 2, l = 2 * b - 1, r = umfang(b) * (TR + 0.014 * (rauschen(b * 7, Math.cos(w) * 2 + 5) - 0.5) - 0.010 * (glocke(l - 0.42, 0.05) + glocke(l + 0.42, 0.05))) + mehr;
@@ -337,11 +339,12 @@ export function erstelleZelt(boden, { drehung, lagerfeuer = true }, felsen) {
       for (const m of [-0.42, 0.42]) f += (rauschen(py * 22, m * 5) - 0.5) * 0.012 * Math.exp(-Math.abs(l - m) / 0.16);
       return f + (rauschen(px * 26, py * 3) - 0.5) * 0.007 * Math.exp(-Math.abs(py / (TR * 6.3) - 0.5) / 0.06);
     }, (g, B, H) => {
-      g.fillStyle = '#36424a'; g.fillRect(0, 0, B, H); altern(g, B, H, 21);
+      g.fillStyle = '#7d2f22'; g.fillRect(0, 0, B, H); altern(g, B, H, 21);
       for (const e of [0, B * 0.90]) { g.fillStyle = 'rgba(18,20,23,0.75)'; g.fillRect(e, 0, B * 0.10, H); }
       g.fillStyle = '#17181a'; g.fillRect(0, H * 0.485, B, H * 0.03); strich(g, [[B * 0.08, H * 0.5], [B * 0.92, H * 0.5]], '#75797d', 4, [2.5, 2.5]);   // Reißverschluss oben
       for (const m of [0.29, 0.71]) { g.fillStyle = '#15171a'; g.fillRect(B * m - 11, 0, 22, H); strich(g, [[B * m - 8, 0], [B * m - 8, H]], 'rgba(190,195,200,0.35)', 1, [4, 3]); strich(g, [[B * m + 8, 0], [B * m + 8, H]], 'rgba(190,195,200,0.35)', 1, [4, 3]); }
-    }, 22), side: THREE.DoubleSide }, { staub: 0.75 });
+      for (const [von, bis] of [[0, 0.30], [1, 0.70]]) { const v = g.createLinearGradient(0, H * von, 0, H * bis); v.addColorStop(0, 'rgba(6,8,12,0.92)'); v.addColorStop(0.5, 'rgba(8,10,14,0.55)'); v.addColorStop(1, 'rgba(8,10,14,0)'); g.fillStyle = v; g.fillRect(0, Math.min(von, bis) * H, B, H * 0.30); } // unten dunkel, wo sie im Schnee liegt
+    }, 22), side: THREE.DoubleSide }, { staub: 0.08 });
     netz(flaeche(40, 44, (a, b) => punkt(a, b), (a, b) => [b, a]), nylon, lage);
     const gurt = material({ color: 0x16181b }, { staub: 0.35 });
     for (const [m, kipp] of [[-0.42, 0.07], [0.42, -0.05]]) {                          // zwei Tragegriffe, umgefallen

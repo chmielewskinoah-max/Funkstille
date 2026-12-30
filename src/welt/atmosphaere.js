@@ -122,7 +122,7 @@ export function mitAtmosphaere(material, { art = null, nebelMax = 1, mass = 0.1,
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWeltOrt; varying vec3 vLicht; ${stueck?.punktKopf ?? ''}
-        ${licht ? 'attribute vec2 licht;' : ''}${felsLicht ? 'attribute float felsSonne;' : ''}${eisblock ? 'attribute vec4 eisLicht; varying float vBlockTon, vBlockTonHell;' : ''}${bilder || berg || eis ? 'varying vec2 vBlockUv; varying mat3 vDreh;' : ''}`)
+        ${licht ? 'attribute vec2 licht;' : ''}${felsLicht ? 'attribute float felsSonne; uniform highp sampler2D uHoehen; uniform vec4 uHoehenFeld;' : ''}${eisblock ? 'attribute vec4 eisLicht; varying float vBlockTon, vBlockTonHell;' : ''}${bilder || berg || eis ? 'varying vec2 vBlockUv; varying mat3 vDreh;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${stueck?.form ?? ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 weltO = vec4(transformed, 1.0);
@@ -130,6 +130,14 @@ export function mitAtmosphaere(material, { art = null, nebelMax = 1, mass = 0.1,
           weltO = instanceMatrix * weltO;
         #endif
         vWeltOrt = (modelMatrix * weltO).xyz;
+        ${felsLicht ? `if (position.y < -1.3) { // unterster Rand: reicht am Hang bis in den Schnee hinunter
+          vec2 hu = (vWeltOrt.xz - uHoehenFeld.xy) * uHoehenFeld.zw;
+          float unten = textureLod(uHoehen, hu, 0.0).r - 0.3;
+          if (abs(hu.x - 0.5) < 0.5 && abs(hu.y - 0.5) < 0.5 && vWeltOrt.y > unten) {
+            vWeltOrt.y = max(unten, vWeltOrt.y - length(instanceMatrix[0].xyz) * 1.3);
+            mvPosition = viewMatrix * vec4(vWeltOrt, 1.0); gl_Position = projectionMatrix * mvPosition;
+          }
+        }` : ''}
         ${art === 'eisfall' ? 'vBlockUv = uv;' : ''}${bilder ? `vBlockUv = uv; mat3 dm = mat3(instanceMatrix); // dreht die Richtungen aus dem Bild mit dem Felsen mit
           vDreh = mat3(dm[0] / dot(dm[0], dm[0]), dm[1] / dot(dm[1], dm[1]), dm[2] / dot(dm[2], dm[2])) * length(dm[0]);` : ''}
         ${berg ? `vBlockUv = uv; mat3 dm = mat3(modelMatrix);
@@ -167,7 +175,7 @@ export function mitAtmosphaere(material, { art = null, nebelMax = 1, mass = 0.1,
         reflectedLight.directDiffuse *= sonneDa;
         ${art && art !== 'figur' ? 'reflectedLight.indirectDiffuse *= 0.80 + 0.55 * max(dot(nW, normalize(vec3(uSonne.x + 0.35, 0.25, uSonne.z))), 0.0);' : ''}
         reflectedLight.indirectDiffuse *= vLicht.y;
-        ${nah ? 'reflectedLight.indirectDiffuse *= mulde; reflectedLight.directDiffuse *= smoothstep(0.05, 0.55, mulde);' : ''}
+        ${nah ? 'reflectedLight.indirectDiffuse *= mulde * (1.0 + 0.45 * blank); reflectedLight.directDiffuse *= smoothstep(0.05, 0.55, mulde);' : ''}
         ${stueck?.licht ?? ''}`)
       .replace('#include <opaque_fragment>', `${rand}${nah ? NAH_GLANZ : ''}${stueck?.ende ?? ''}
         #include <opaque_fragment>

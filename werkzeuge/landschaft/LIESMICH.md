@@ -19,6 +19,8 @@ Gebraucht wird Python mit `numpy scipy pillow numba scikit-image xatlas fast-sim
 - **Sturm, Böen, Bodentreiben:** `src/welt/wetter.js`.
 - **Farben, wie viel Schnee auf den Felsen liegt, Glitzern:** `src/welt/oberflaeche.js`.
 - **Wo welcher Felsen steht:** `level/level1.js`.
+- **Blöcke in den Wänden und Geröll:** entstehen von selbst in `src/boden.js` (`setzeWandfelsen`, `setzeGeroell`).
+- **Kante zum Abgrund:** wie früh der Schnee nachgibt, steht in `src/boden.js` (`KANTE`), im Menü heißt der Regler „Absturzgefahr“. Risse, Überhang und wegbrechende Brocken: `src/welt/kante.js`.
 - **Fußspuren:** `src/welt/spuren.js` (`TIEFE` ganz oben).
 
 Danach wie immer `node werkzeuge/app-bauen.mjs` und `node werkzeuge/test.mjs`.

@@ -5,7 +5,7 @@ const SCHWERKRAFT = 11;
 const AUFSCHLAG_NACH = 1.3; // Sekunden fällt sie, dann wird das Bild schwarz
 const SCHWARZ = 0.7;        // so lange bleibt es schwarz, bevor sie neu beginnt
 const ZU_STEIL = 0.95;      // so steil kommt sie nicht mehr hinauf (1 = 45 Grad)
-const RUTSCHT_AB = 1.0;     // so steil ist kein Halt mehr, wenn es darunter tief hinuntergeht
+const SOG = 6;              // wie stark der wegbrechende Schnee sie an der Kante hinunterzieht (die Kante selbst steht in src/boden.js)
 const KOERPER = 0.32;       // Abstand zu Felsen in Metern
 
 const glatt = (rate, dt) => 1 - Math.exp(-rate * dt);
@@ -19,6 +19,7 @@ export class Steuerung {
     this.stelle = {};       // Angaben zur nächsten Stelle der Weglinie (s, q, Richtung …)
     this.g = {};            // Neigung des Bodens unter ihr
     this.beiAbsturz = null; this.beiNeustart = null; // wer mithören will
+    this.rutscht = 0;       // 0 = fester Stand, 1 = der Schnee bricht unter ihr weg
     this.vonVorn();
   }
 
@@ -30,7 +31,7 @@ export class Steuerung {
     this.ort.x = p.x; this.ort.z = p.z; this.ort.y = this.boden.hoehe(p.x, p.z);
     this.blick = Math.atan2(p.tx, p.tz);
     this.vx = this.vz = this.vy = 0; this.tempo = 0;
-    this.modus = 'geht'; this.fallZeit = 0; this.aufgeschlagen = false;
+    this.modus = 'geht'; this.fallZeit = 0; this.aufgeschlagen = false; this.rutscht = 0;
     this.weg.finde(p.x, p.z, s, this.stelle);
   }
 
@@ -38,6 +39,8 @@ export class Steuerung {
   aktualisiere(dt, eingabe, kameraBlick, werte) {
     if (this.modus === 'faellt') return this.stuerze(dt);
     const p = this.stelle, o = this.ort, g = this.boden.gefaelle(o.x, o.z, this.g);
+
+    this.rutscht = this.boden.abgrund(o.x, o.z, g, werte.absturzgefahr);
 
     // Wunschrichtung aus Joystick und Kamera
     let druck = Math.min(1, Math.hypot(eingabe.x, eingabe.y)), wx = 0, wz = 0;
@@ -50,7 +53,7 @@ export class Steuerung {
       // Geh-Hilfe: wer ungefähr am Weg entlang will, wird sanft auf der Linie gehalten
       const laengs = wx * p.tx + wz * p.tz;
       if (Math.abs(laengs) > 0.7 && werte.gehHilfe > 0) {
-        const h = werte.gehHilfe * (Math.abs(laengs) - 0.7) / 0.3, v = Math.sign(laengs);
+        const h = werte.gehHilfe * (Math.abs(laengs) - 0.7) / 0.3 * (1 - this.rutscht), v = Math.sign(laengs);
         const zurMitte = klemme(-p.q * 0.22, -0.7, 0.7);
         const zx = p.tx * v + p.rx * zurMitte, zz = p.tz * v + p.rz * zurMitte;
         wx += (zx - wx) * h; wz += (zz - wz) * h;
@@ -73,12 +76,16 @@ export class Steuerung {
         const zu = klemme((g.steil - ZU_STEIL * 0.75) / (ZU_STEIL * 0.25), 0, 1);
         this.vx -= ux * hinauf * zu; this.vz -= uz * hinauf * zu;
       } else {
-        // Sie merkt die Kante und wird vorsichtig
-        const brems = hinauf * 0.45 * klemme((g.steil - 0.55) / 0.3, 0, 1);
+        // Einen steilen Hang geht sie vorsichtig hinunter. An der Kante zum Abgrund bremst sie nicht mehr.
+        const brems = hinauf * 0.45 * klemme((g.steil - 0.55) / 0.3, 0, 1) * (1 - this.rutscht);
         this.vx -= ux * brems; this.vz -= uz * brems;
       }
-      const tiefe = o.y - this.boden.hoehe(o.x - ux * 3.5, o.z - uz * 3.5);
-      if (g.steil > RUTSCHT_AB && tiefe > 3.4) return this.abrutschen(-ux, -uz);
+    }
+    // Zu dicht am Abgrund: der Schnee gibt nach und zieht sie hinunter. Wer sofort umdreht, kommt noch weg.
+    if (this.rutscht > 0) {
+      const x = -g.x / g.steil, z = -g.z / g.steil;
+      if (this.rutscht >= 1) return this.abrutschen(x, z);
+      this.vx += x * SOG * this.rutscht * dt; this.vz += z * SOG * this.rutscht * dt;
     }
 
     o.x += this.vx * dt; o.z += this.vz * dt;
