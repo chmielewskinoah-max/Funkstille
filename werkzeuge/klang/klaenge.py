@@ -122,17 +122,17 @@ def echo(x, sekunden, dumpf, z):
 
 # ---------- Sturz: ein Schrei, der sich entfernt, und der dumpfe Aufschlag ----------
 def schrei(quelle='schrei-a'):
+    # Wie in klassischen Abenteuerspielen: ein langer, durchgehender Schrei, der fällt und erst vom Aufschlag abgeschnitten wird
     z = np.random.default_rng(21); q = lies(quelle); q = q / np.abs(q).max()
-    an = np.flatnonzero(np.abs(q) > 0.08); q = q[max(0, an[0] - 400):an[-1] + 1200]
+    an = np.flatnonzero(np.abs(q) > 0.1); q = q[max(0, an[0] - 200):an[-1]]
     n = int(1.6 * R); t = np.arange(n) / R
-    # sie fällt: die Stimme zittert leicht und wird zum Ende hin tiefer
-    tempo = huelle([(0, 1.0), (.7, .97), (1.6, .86)], n) * (1 + 0.012 * np.sin(2 * np.pi * 6 * t))
+    tempo = huelle([(0, 1.03), (.25, 1.0), (1.6, .84)], n) * (1 + 0.016 * np.sin(2 * np.pi * 6.5 * t))  # Stimme kippt nach unten und zittert
     wo = np.cumsum(tempo); wo = wo[wo < len(q) - 1]; x = np.interp(wo, np.arange(len(q)), q); m = len(x); t = t[:m]
-    x = band(x, 200, 7000) * huelle([(0, 1), (.5, .95), (m / R, .55)], m)
-    # Sie entfernt sich: zum Ende dumpfer, dazu das Echo der Wände
-    ferne = np.clip((t - 0.4) / 0.9, 0, 1); x = x * (1 - ferne) + band(x, None, 2200) * ferne
-    nass = echo(x, 1.2, 3500, z) * 0.7; nass[:m] += x * 1.6
-    return blende(nass[:int(2.0 * R)], 0.008, 0.4)
+    x = band(x, 220, 8000) * huelle([(0, 0), (.03, 1), (m / R - .12, .95), (m / R, .6)], m)
+    x = np.tanh(x * 1.6) / 1.6                                      # gepresst, wie aus voller Kehle
+    ferne = np.clip((t - 0.6) / 0.8, 0, 1); x = x * (1 - 0.6 * ferne) + band(x, None, 2400) * 0.6 * ferne
+    nass = echo(x, 0.8, 3500, z) * 0.3; nass[:m] += x * 1.5
+    return blende(nass[:int(1.9 * R)], 0.008, 0.3)
 
 
 def aufschlag():
@@ -142,6 +142,10 @@ def aufschlag():
     x += band(z.standard_normal(n), 100, 900) * np.exp(-t / 0.15) * 2.4            # Körper auf Schnee und Eis
     x += band(z.standard_normal(n), 1200, 4500) * np.exp(-t / 0.02) * 1.1          # harter Knall im ersten Moment
     x += band(koerner(z, huelle([(0, 1), (.16, .5), (.6, 0), (4.4, 0)], n), 1800, 300, 1900), None, 2800) * 0.35
+    # Knacken beim Aufprall: ein paar harte, kurze Brüche dicht hintereinander
+    for ort, laut in ((0.004, 1.0), (0.026, 0.7), (0.041, 0.85), (0.079, 0.45)):
+        m = int(0.02 * R); a = int(ort * R)
+        x[a:a + m] += band(z.standard_normal(m), 700, 4200) * np.exp(-np.arange(m) / R / 0.0035) * laut * 3.2
     # Nachhall in der Stille: dunkler, leicht schräger Klang
     for ton, laut in ((55, 0.3), (58.4, 0.26), (110, 0.16), (164, 0.07)):
         x += np.sin(2 * np.pi * ton * t) * laut * np.clip((t - 0.02) / 0.1, 0, 1) * np.exp(-t / 1.5)

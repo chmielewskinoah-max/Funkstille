@@ -7,7 +7,7 @@ import { mische, weich, rauschen } from './welt/rauschen.js';
 /** Wie laut die einzelnen Klänge gegeneinander sind. Hier kann man fein abmischen. */
 const LAUT = {
   grollen: 0.75, brausen: 1.25, heulen: 1.5, rieseln: 0.22, kapuze: 0.2, zelt: 0.8,
-  schritt: 0.55, stoff: 0.09, metall: 0.02, atem: 0.48, schreck: 0.45, schrei: 0.5, rutschen: 0.4, tod: 0.82,
+  schritt: 0.55, stoff: 0.09, metall: 0.02, atem: 0.48, schreck: 0.45, schrei: 0.45, rutschen: 0.4, tod: 0.72,
   eis: 0.42, lawine: 0.5,
 };
 const EIS_ALLE = [16, 42], LAWINE_ALLE = [70, 160]; // Sekunden Pause von/bis

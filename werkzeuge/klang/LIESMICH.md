@@ -24,7 +24,7 @@ Alle sind gemeinfrei (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0
 
 - `stapfen-…`: Schneeschritte von Corsica_S, geschnitten von Iwan „qubodup“ Gabovitch,
   https://opengameart.org/content/42-snow-and-gravel-footsteps
-- `schrei-a`: AuraVoice (Sprecherin), https://opengameart.org/content/female-scream-1, etwas gedehnt
+- `schrei-a`: AuraVoice (Sprecherin), https://opengameart.org/content/female-scream-1, auf doppelte Länge gedehnt
 - `schrei-b`: „Girl_Scream“ von tcrocker68 (https://www.freesound.org/people/tcrocker68/sounds/235592/),
   aus der Sammlung https://opengameart.org/content/female-screams
 - `schrei-c`: pushkin (https://www.freesound.org/people/pushkin/sounds/241591/), gleiche Sammlung wie `schrei-b`

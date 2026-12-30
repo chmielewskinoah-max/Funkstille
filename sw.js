@@ -1,8 +1,8 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = '1deba36';
-const INFO = { nummer: '1.12', neues: 'Echte Schritte und Schrei' };
+const VERSION = '2190d54';
+const INFO = { nummer: '1.13', neues: 'Längerer Sturzschrei' };
 const DATEIEN = {
   'einstellungen.js': '20a0f51a11f5',
   'figur/auge.webp': '163ea68c0d21',
@@ -44,7 +44,7 @@ const DATEIEN = {
   'klang/rutschen.mp3': '1c3f03382a0b',
   'klang/schreck-1.mp3': '1092b859224a',
   'klang/schreck-2.mp3': 'ba62d9f58616',
-  'klang/schrei.mp3': 'b98174d32965',
+  'klang/schrei.mp3': '0db9ace54662',
   'klang/schritt-1.mp3': 'd0bda9067934',
   'klang/schritt-2.mp3': '28ce880c9e37',
   'klang/schritt-3.mp3': 'f1eac7109c3d',
@@ -57,7 +57,7 @@ const DATEIEN = {
   'klang/stoff-2.mp3': '1abe064fa1b2',
   'klang/stoff-3.mp3': 'c16051c83280',
   'klang/stoff-4.mp3': '8340ac33b916',
-  'klang/tod.mp3': 'aa5546de4679',
+  'klang/tod.mp3': '56c12422c4cf',
   'landschaft/berge.bin': 'd167224caef0',
   'landschaft/berge.webp': '0b9b91ada20f',
   'landschaft/eis-gross-richtung.webp': '947894e664b1',
@@ -84,7 +84,7 @@ const DATEIEN = {
   'lib/three.core.js': '613e370f7663',
   'lib/three.module.js': '104f56145899',
   'manifest.json': '7f25fa2550cb',
-  'neuigkeiten.js': '8ba057491413',
+  'neuigkeiten.js': '8e5c86f884ce',
   'src/anzeige/betrachter.js': '266ff299b4bf',
   'src/anzeige/leistung.js': '806a4f1666ef',
   'src/anzeige/menue.js': 'cfd3d2fcdcdb',
@@ -102,7 +102,7 @@ const DATEIEN = {
   'src/kamera.js': '3106916ed414',
   'src/main.js': '930d9e0e7271',
   'src/speicher.js': '14760828b32f',
-  'src/ton.js': '0fb3dcfa8395',
+  'src/ton.js': '93e229ba138a',
   'src/weg.js': '9c2c3197f1cd',
   'src/welt/atmosphaere.js': '8336a4ddaa12',
   'src/welt/eis.js': 'fac33d449c7b',
@@ -113,7 +113,7 @@ const DATEIEN = {
   'src/welt/spuren.js': 'b9bebe08d002',
   'src/welt/wetter.js': 'f2fc12d2251b',
   'texte.js': 'adf9b55c102e',
-  'src/version.js': '8a34eeaeaf72',
+  'src/version.js': '52684c09d024',
 };
 /* LISTE-ENDE */
 
