@@ -73,6 +73,12 @@ export class Schal {
     p.forEach((v, k) => { this.alt[k].copy(v); this.seite[k].set(0, 0, 0); });
   }
 
+  /** neu hinlegen und gleich zur Ruhe kommen lassen, ohne dass man es sieht. Erst aufrufen, wenn Mara schon richtig dasteht */
+  neuHinlegen(anker, wind, zeit, feld, blick) {
+    this.legen(anker, blick); this.klemmt = 0;
+    for (let s = 0; s < 120; s++) this.rechne(1 / 120, anker, wind, zeit - (120 - s) / 120, feld);
+  }
+
   /** feld = Koerperfeld (oder null): der Schal legt sich außen an Mara und ihren Rucksack an */
   aktualisiere(dt, anker, wind, zeit, feld, blick) {
     if (this.p[1].distanceToSquared(this.m.setFromMatrixPosition(anker.matrixWorld)) > 4) this.legen(anker, blick);

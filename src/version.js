@@ -1,4 +1,4 @@
 // Wird automatisch geschrieben von werkzeuge/app-bauen.mjs
-export const VERSION = '03e69f4';
-export const NUMMER = '1.10';
-export const NEUES = 'Wind, Schritte und Atem';
+export const VERSION = '85a6cb7';
+export const NUMMER = '1.11';
+export const NEUES = 'Stapfen, Sturz und Schal';

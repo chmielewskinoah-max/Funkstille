@@ -162,7 +162,7 @@ async function teilSturz() {
     return aus;
   });
   pruefe('Über die Kante laufen führt zum Absturz', sturz.every((x) => x.gestuerzt), sturz.filter((x) => !x.gestuerzt).map((x) => x.ort).join(' '));
-  pruefe('Neustart kommt schnell', sturz.every((x) => x.neustart < 1.5), `${Math.max(...sturz.map((x) => x.neustart)).toFixed(2)} s`);
+  pruefe('Neustart nach Sturz und kurzem Schwarzbild', sturz.every((x) => x.neustart < 1.9), `${Math.max(...sturz.map((x) => x.neustart)).toFixed(2)} s`);
   pruefe('Neustart am letzten Speicherpunkt', sturz.every((x) => x.richtig && x.zahl));
 
 
@@ -298,7 +298,7 @@ async function teilTon() {
   await seite.waitForFunction(() => spiel.ton.ctx?.state === 'running', null, { timeout: 8000 }).catch(() => {});
   pruefe('Ton startet beim Antippen', await seite.evaluate(() => spiel.ton.ctx?.state) === 'running');
   const klaenge = await seite.evaluate(async () => { spiel.bild.setAnimationLoop(null); await spiel.ton.fertig; return Object.values(spiel.ton.klang).flat().length; });
-  pruefe('Alle Klangdateien da', klaenge === 30, klaenge);
+  pruefe('Alle Klangdateien da', klaenge === 32, klaenge);
   // 1. gehen: Schritte wie Fußspuren, Atem wird stärker   2. Menü: still   3. Absturz   4. Hintergrund
   const e = await seite.evaluate(async () => {
     const { ton, schritt, eingabe, steuerung, menue, mara, wetter, werte } = spiel, g = ton.gespielt, lauf = (s) => { for (let i = 0; i < s * 60; i++) schritt(1 / 60); };
@@ -306,7 +306,7 @@ async function teilTon() {
     lauf(3); const ruhig = mara.bewegung.puste; eingabe.stick.y = 1; lauf(12); eingabe.stick.y = 0;
     const aus = { fuesse, schritte: g.schritt, atem: [g.ein, g.aus], puste: [ruhig, mara.bewegung.puste] };
     lauf(1); menue.oeffne(); const vorher = JSON.stringify(g); lauf(6); aus.menueStill = JSON.stringify(g) === vorher; menue.schliesse(); lauf(0.5);
-    steuerung.abrutschen(1, 0); lauf(2); aus.sturz = [g.schreck, g.rutschen];
+    steuerung.abrutschen(1, 0); lauf(2); aus.sturz = [g.schreck, g.rutschen, g.schrei, g.tod];
     // Der Wind im Ton folgt dem Wind auf dem Bild
     const paare = []; for (let i = 0; i < 90; i++) { lauf(1); paare.push([wetter.wind.staerke, ton.v]); }
     const m = (k) => paare.reduce((s, p) => s + p[k], 0) / paare.length, a = m(0), b = m(1), sum = (f) => paare.reduce((s, p) => s + f(p), 0);
@@ -320,6 +320,21 @@ async function teilTon() {
   pruefe('Absturz ist zu hören', e.sturz.every((n) => n === 1));
   pruefe('Wind im Ton folgt den Böen im Bild', e.folgt > 0.5, e.folgt.toFixed(2));
   pruefe('App im Hintergrund: Ton hält an', e.hintergrund === 'suspended', e.hintergrund);
+}
+
+async function teilSchal() {
+  const seite = await neueSeite(); await anhalten(seite);
+  const e = await seite.evaluate(() => {
+    const { steuerung: s, schritt, weg, mara, kamera } = spiel, g = mara.schal.geometry.attributes.position, lauf = () => schritt(1 / 60);
+    const laengstes = () => { let l = 0; for (let i = 1; i < 37; i++) { const a = i * 9 + 4, b = a - 9; l = Math.max(l, Math.hypot(g.getX(a) - g.getX(b), g.getY(a) - g.getY(b), g.getZ(a) - g.getZ(b))); } return l / (0.66 / 36); };
+    for (let i = 0; i < 30; i++) lauf();
+    s.setzeAuf(weg.start + 30); kamera.springe(s); s.abrutschen(1, 0);
+    let schwarz = 0; while (s.modus === 'faellt') { lauf(); if (document.getElementById('blende').classList.contains('zu')) schwarz += 1 / 60; }
+    let l = laengstes(); for (let i = 0; i < 30; i++) { lauf(); l = Math.max(l, laengstes()); }
+    return { l, schwarz };
+  });
+  pruefe('Nach dem Neustart liegt der Schal sofort richtig', e.l < 2.5, e.l.toFixed(2));
+  pruefe('Kurz schwarzes Bild vor dem Neustart', e.schwarz > 0.25 && e.schwarz < 0.5, e.schwarz.toFixed(2));
 }
 
 async function teilApp() {
@@ -372,7 +387,7 @@ async function teilApp() {
 
 try {
   const t0 = Date.now(), dauer = {};
-  const nur = process.argv.slice(2), alle = [teilBeruehrung, teilWeg, teilKamera, teilSturz, teilMara, teilTon, teilApp];
+  const nur = process.argv.slice(2), alle = [teilBeruehrung, teilWeg, teilKamera, teilSturz, teilMara, teilTon, teilSchal, teilApp];
   await Promise.all(alle.filter((f) => !nur.length || nur.includes(f.name.slice(4))).map((f) => f().then(() => { dauer[f.name.slice(4)] = Math.round((Date.now() - t0) / 1000); })));
   console.log('Sekunden:', JSON.stringify(dauer));
   pruefe('Keine Fehlermeldungen', meldungen.length === 0, meldungen.join(' | ').slice(0, 600));

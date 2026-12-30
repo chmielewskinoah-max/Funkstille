@@ -9,7 +9,9 @@
 
 | Datei in `klang/` | Woraus |
 |---|---|
-| `schritt-1` bis `-8` | berechnetes Schneeknirschen, dumpfer Auftritt aus `footstep_snow_00…` |
+| `schritt-1` bis `-8` | berechneter Stoß und Knirschen, dazu `footstep_snow_00…` |
+| `schrei` | `scream-1`, tiefer gestimmt, mit Zittern und Echo |
+| `tod` | ganz berechnet |
 | `stoff-…` | `cloth1` bis `cloth4` |
 | `ein-…`, `aus-…` | berechnetes Rauschen, Klangfarbe aus `breath-3` |
 | `schreck-…` | `gasp-1`, `gasp-2` |
@@ -22,5 +24,5 @@ Alle sind gemeinfrei (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0
 `game-sound-effects` 0.2.6, das nur CC0-Klänge sammelt. Laut dessen Anleitung kommen sie von:
 
 - `footstep_snow_…`, `cloth…`: Kenney (https://kenney.nl), Sammlungen „Impact Sounds“ und „RPG Audio“
-- `ice-…`, `breath-3`: OpenGameArt (https://opengameart.org)
+- `ice-…`, `breath-3`, `scream-1`: OpenGameArt (https://opengameart.org)
 - `gasp-…`: Freesound (https://freesound.org), aus dem Datensatz FSD50K

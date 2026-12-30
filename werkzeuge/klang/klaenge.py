@@ -52,24 +52,24 @@ def koerner(z, kraft, dichte, von, bis, steil=1.6, ring=(0.0006, 0.004)):
     return np.tanh(x[:n] / 7) * 7
 
 
-# ---------- Schritte: Ferse bricht ein, Fuß rollt ab, Ballen drückt nach ----------
+# ---------- Schritte: schweres Stapfen. Der Stiefel schlägt auf, sackt ein und presst den Schnee zusammen ----------
 def schritt(nr):
-    z = np.random.default_rng(100 + nr); n = int(0.37 * R)
-    rolle = z.uniform(0.17, 0.21)
-    kraft = huelle([(0, 0), (0.012, 1), (0.07, z.uniform(.45, .65)), (0.12, z.uniform(.08, .16)), (rolle, z.uniform(.30, .48)), (0.26, .10), (0.35, 0)], n)
-    x = koerner(z, kraft, 3200, 1300, 6000) * 1.3
-    x += koerner(z, kraft ** 1.5, 600, 350, 1100, ring=(0.002, 0.006)) * 0.4
-    # Kalter Schnee quietscht leise: die Körner reißen im schnellen Takt
-    t = np.arange(n) / R; f = z.uniform(150, 210) + 90 * t / 0.3 + 14 * np.cumsum(z.standard_normal(n)) / np.sqrt(R) * 3
-    takt = np.maximum(0, np.sin(2 * np.pi * np.cumsum(f) / R)) ** 5
-    x += band(z.standard_normal(n) * takt, 700, 3200) * kraft * huelle([(0, 0), (.05, .3), (rolle, 1), (.4, .4)], n) * z.uniform(0.8, 1.7)
-    # Dumpfer Auftritt aus den echten Aufnahmen
-    q = lies(f'footstep_snow_00{nr % 5}'); q = q[np.argmax(np.abs(q) > 0.03):][:n]; q = band(q, 45, 900) * z.uniform(2.6, 3.6)
+    z = np.random.default_rng(100 + nr); n = int(0.42 * R); t = np.arange(n) / R
+    # Aufschlag: tiefer, weicher Stoß (auch kleine Lautsprecher bekommen die Obertöne mit)
+    f = z.uniform(58, 68) + 75 * np.exp(-t * 38); stoss = np.sin(2 * np.pi * np.cumsum(f) / R) * np.clip(t / 0.006, 0, 1) * np.exp(-t / 0.045)
+    x = np.tanh(stoss * 2.2) * 0.55
+    # Einsacken: dumpfes „Wumpf“
+    x += band(z.standard_normal(n), 130, 650) * huelle([(0, 0), (.022, 1), (.06, .62), (.13, .2), (.22, .06), (.42, 0)], n) * 1.5
+    # Zusammenpressen: grobes, tiefes Knirschen, erst dicht, dann nachgebend
+    kraft = huelle([(0, 0), (.02, .5), (.07, 1), (.13, .55), (z.uniform(.19, .23), .3), (.28, .06), (.42, 0)], n)
+    x += band(koerner(z, kraft, 2200, 380, 2300, ring=(0.0015, 0.006)), None, 3200) * 0.42
+    # Echte Aufnahme, etwas tiefer gestimmt
+    q = resample_poly(lies(f'footstep_snow_00{nr % 5}'), 6, 5); q = q[np.argmax(np.abs(q) > 0.03):][:n]; q = band(q, 60, 2000) * z.uniform(1.3, 1.7)
     x[:len(q)] += blende(q)
-    return blende(band(x, None, 8500), 0.002, 0.06)
+    return blende(band(x, 45, 4200), 0.003, 0.08)
 
 
-for i in range(8): schreibe(f'schritt-{i + 1}', schritt(i), 0.8)
+for i in range(8): schreibe(f'schritt-{i + 1}', schritt(i), 0.85)
 
 # ---------- Stoff und Ausrüstung bei jedem Schritt ----------
 for i in range(4):
@@ -115,7 +115,6 @@ v = huelle([(0, 0), (.08, .7), (.5, .8), (1.0, 1), (1.3, .6), (1.9, 0)], n)
 x = koerner(z, v, 5200, 500, 4200) * 0.6 + band(z.standard_normal(n), 220, 1500) * v * 2.2 + band(z.standard_normal(n), 35, 140) * v * 5
 schreibe('rutschen', blende(x, 0.02, 0.3), 0.8)
 
-# ---------- Weit weg: Eis knackt, Schnee geht ab. Das Echo der Wände ist mit eingerechnet ----------
 def echo(x, sekunden, dumpf, z):
     n = int(sekunden * R); t = np.arange(n) / R; h = band(z.standard_normal(n), None, dumpf) * np.exp(-t / (sekunden / 5)) * np.clip(t / 0.05, 0, 1)
     h /= np.sqrt((h ** 2).sum()); h[0] = 0.5
@@ -123,6 +122,38 @@ def echo(x, sekunden, dumpf, z):
     return fftconvolve(x, h)
 
 
+# ---------- Sturz: ein Schrei, der sich entfernt, und der dumpfe Aufschlag ----------
+def schrei():
+    z = np.random.default_rng(21); q = lies('scream-1')[int(0.40 * R):int(1.62 * R)]
+    n = int(1.3 * R); t = np.arange(n) / R
+    # Tonhöhe: zittert und sackt beim Fallen ab
+    tempo = huelle([(0, .84), (.12, .93), (.6, .9), (1.3, .76)], n) * (1 + 0.018 * np.sin(2 * np.pi * 6.3 * t) + 0.008 * np.interp(t, np.arange(0, 1.33, 0.03), z.standard_normal(45)[:len(np.arange(0, 1.33, 0.03))]))
+    wo = np.cumsum(tempo); wo = wo[wo < len(q) - 1]; x = np.interp(wo, np.arange(len(q)), q); m = len(x); t = t[:m]
+    x = band(x, 320, 5200) + band(z.standard_normal(m), 900, 3500) * np.abs(x) * 0.25  # rauer, menschlicher
+    x *= huelle([(0, 0), (.05, 1), (.55, .9), (1.3, .35)], m)
+    # Sie fällt von einem weg: zum Ende dumpfer, dazu das Echo der Wände
+    ferne = np.clip((t - 0.35) / 0.9, 0, 1); x = x * (1 - ferne) + band(x, None, 1700) * ferne
+    nass = echo(x, 1.1, 3000, z); nass[:m] += x * 1.2
+    return blende(nass[:int(1.9 * R)], 0.01, 0.4)
+
+
+def aufschlag():
+    z = np.random.default_rng(33); n = int(2.2 * R); t = np.arange(n) / R
+    f = 38 + 90 * np.exp(-t * 16); tief = np.sin(2 * np.pi * np.cumsum(f) / R) * np.clip(t / 0.003, 0, 1) * np.exp(-t / 0.32)
+    x = np.tanh(tief * 3) * 0.9
+    x += band(z.standard_normal(n), 100, 900) * np.exp(-t / 0.075) * 2.4            # Körper auf Schnee und Eis
+    x += band(z.standard_normal(n), 1200, 4500) * np.exp(-t / 0.012) * 1.1          # harter Knall im ersten Moment
+    x += band(koerner(z, huelle([(0, 1), (.08, .5), (.3, 0), (2.2, 0)], n), 1800, 300, 1900), None, 2800) * 0.35
+    # Nachhall in der Stille: dunkler, leicht schräger Klang
+    for ton, laut in ((55, 0.3), (58.4, 0.26), (110, 0.16), (164, 0.07)):
+        x += np.sin(2 * np.pi * ton * t) * laut * np.clip((t - 0.02) / 0.1, 0, 1) * np.exp(-t / 0.75)
+    return blende(x, 0.001, 0.5)
+
+
+schreibe('schrei', schrei(), 0.8)
+schreibe('tod', aufschlag(), 0.92)
+
+# ---------- Weit weg: Eis knackt, Schnee geht ab. Das Echo der Wände ist mit eingerechnet ----------
 for i in range(4):
     z = np.random.default_rng(60 + i); x = resample_poly(lies(f'ice-{i + 1}'), 5, 3 if i % 2 else 4)  # tiefer = größer
     x = band(x, 60, 1500) + 0.0; n = len(x); t = np.arange(n) / R; a = np.argmax(np.abs(x))

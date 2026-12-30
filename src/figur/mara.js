@@ -89,6 +89,7 @@ export async function ladeMara(kleid) {
   anker.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(...KRAGEN).normalize()).premultiply(knochen.brust.getWorldQuaternion(new THREE.Quaternion()).invert());
   const bewegung = new Bewegung(objekt, knochen, ['haut', 'wimpern', 'zaehne'].map((n) => netze.get(n)));
 
+  let frisch = true;
   const figur = {
     objekt, schal: schal.netz, knochen, bewegung, feld: null, beiSchritt: null, beiAtem: null,
     hand: { links: knochen.handL, rechts: knochen.handR }, // für die Kletterstelle
@@ -113,8 +114,7 @@ export async function ladeMara(kleid) {
     grafik(neu) { stufe = neu; for (const m of [...netze.values(), ...[...geladen.values()].flat()]) stelleEin(m); },
 
     neuAnfang() {
-      bewegung.neuAnfang(); objekt.updateWorldMatrix(true, true);
-      schal.legen(anker, objekt.rotation.y);
+      bewegung.neuAnfang(); frisch = true; // Schal erst im nächsten Bild hinlegen, wenn Mara wieder aufrecht steht
     },
 
     /** z = { modus, tempo, blick, wind, boden(x, z), schauAuf } */
@@ -125,7 +125,9 @@ export async function ladeMara(kleid) {
       stoffe.uWehen.value.set((r.x * c - r.z * s) * (0.15 + staerke), (r.x * s + r.z * c) * (0.15 + staerke), bewegung.zeit);
       if (!schal.netz.visible) return;
       objekt.updateWorldMatrix(true, true);
+      if (frisch && figur.feld) figur.feld.neu = true; // der Sprung an den Neustartpunkt ist keine Bewegung
       figur.feld?.aktualisiere();
+      if (frisch) { frisch = false; schal.neuHinlegen(anker, z.wind, bewegung.zeit, figur.feld, z.blick); }
       schal.aktualisiere(dt, anker, z.wind, bewegung.zeit, figur.feld, z.blick);
     },
   };

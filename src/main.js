@@ -83,6 +83,7 @@ $('nochmal').addEventListener('click', vonVorn);
 
 steuerung.beiNeustart = nachNeustart;
 steuerung.beiAbsturz = () => ton.absturz();
+steuerung.beiAufschlag = () => ton.aufschlag();
 mara.beiSchritt = (x, z, blick) => { spuren.setze(x, z, blick, boden); ton.schritt(x, z, steuerung.tempo, steuerung.ort); };
 mara.beiAtem = (ein, puste) => ton.atem(ein, puste);
 // Safari erlaubt Ton erst nach einer Berührung. Nach einem Anruf weckt ihn die nächste wieder auf.
@@ -128,7 +129,6 @@ grafik();
 // ---------- Schleife ----------
 const zustand = { modus: 'geht', tempo: 0, blick: 0, wind: wetter.wind, boden: hoeheBei };
 const STILL = { x: 0, y: 0, blickX: 0, blickY: 0 };
-const BLENDE_NACH = 0.62;    // Sekunden nach dem Abrutschen wird das Bild weiß
 const ENDTAFEL_NACH = 1.5;   // Sekunden nach dem Ziel erscheint die Tafel
 let zuletzt = 0, infoZeit = 0, zielZeit = 0;
 
@@ -142,7 +142,7 @@ function schritt(dt) {
     zielZeit = steuerung.amEnde && steuerung.modus === 'geht' ? zielZeit + dt : 0;
     if (lage === 'spiel' && zielZeit > ENDTAFEL_NACH) zeigeLage('ende');
   }
-  $('blende').classList.toggle('zu', steuerung.modus === 'faellt' && steuerung.fallZeit > BLENDE_NACH);
+  $('blende').classList.toggle('zu', steuerung.modus === 'faellt' && steuerung.aufgeschlagen);
   zustand.modus = steuerung.modus; zustand.tempo = menue.offen ? 0 : steuerung.tempo; zustand.blick = steuerung.blick;
   mara.aktualisiere(dt, zustand);
   kamera.aktualisiere(dt, steuerung, spielt ? eingabe : STILL, werte, wetter.wind, lage === 'titel');

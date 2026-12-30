@@ -1,8 +1,8 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = '03e69f4';
-const INFO = { nummer: '1.10', neues: 'Wind, Schritte und Atem' };
+const VERSION = '85a6cb7';
+const INFO = { nummer: '1.11', neues: 'Stapfen, Sturz und Schal' };
 const DATEIEN = {
   'einstellungen.js': '20a0f51a11f5',
   'figur/auge.webp': '163ea68c0d21',
@@ -25,7 +25,7 @@ const DATEIEN = {
   'icons/icon-180.png': '5fa63dfd2fe4',
   'icons/icon-192.png': '93fcd53b554b',
   'icons/icon-512.png': '47732114235a',
-  'index.html': 'cd10d87da309',
+  'index.html': '04846051bc77',
   'klang/aus-1.mp3': 'fac937438002',
   'klang/aus-2.mp3': '5702a6d2888f',
   'klang/aus-3.mp3': 'b7d222cc2db4',
@@ -44,18 +44,20 @@ const DATEIEN = {
   'klang/rutschen.mp3': '1c3f03382a0b',
   'klang/schreck-1.mp3': '1092b859224a',
   'klang/schreck-2.mp3': 'ba62d9f58616',
-  'klang/schritt-1.mp3': '6ca007da03ba',
-  'klang/schritt-2.mp3': 'b25c1e66d376',
-  'klang/schritt-3.mp3': '4f57a96ccb89',
-  'klang/schritt-4.mp3': 'c56370630e44',
-  'klang/schritt-5.mp3': 'e4a4fc8e5501',
-  'klang/schritt-6.mp3': 'f91fdf5be924',
-  'klang/schritt-7.mp3': 'c4f602dd51e9',
-  'klang/schritt-8.mp3': '60d60b2fc8b5',
+  'klang/schrei.mp3': 'db45bbfa66fc',
+  'klang/schritt-1.mp3': '0b8417da4689',
+  'klang/schritt-2.mp3': 'c11ee4ff6ad3',
+  'klang/schritt-3.mp3': 'b0b20e1377f0',
+  'klang/schritt-4.mp3': 'bc603038781c',
+  'klang/schritt-5.mp3': 'c2e0d4b66041',
+  'klang/schritt-6.mp3': 'e1b12777063b',
+  'klang/schritt-7.mp3': 'a723a5df24da',
+  'klang/schritt-8.mp3': 'd3e1668ace9a',
   'klang/stoff-1.mp3': 'fe475eb6e9ff',
   'klang/stoff-2.mp3': '1abe064fa1b2',
   'klang/stoff-3.mp3': 'c16051c83280',
   'klang/stoff-4.mp3': '8340ac33b916',
+  'klang/tod.mp3': '9b775c9c7878',
   'landschaft/berge.bin': 'd167224caef0',
   'landschaft/berge.webp': '0b9b91ada20f',
   'landschaft/eis-gross-richtung.webp': '947894e664b1',
@@ -82,7 +84,7 @@ const DATEIEN = {
   'lib/three.core.js': '613e370f7663',
   'lib/three.module.js': '104f56145899',
   'manifest.json': '7f25fa2550cb',
-  'neuigkeiten.js': 'e349bcb4a5cf',
+  'neuigkeiten.js': '668f6c265702',
   'src/anzeige/betrachter.js': '266ff299b4bf',
   'src/anzeige/leistung.js': '806a4f1666ef',
   'src/anzeige/menue.js': 'cfd3d2fcdcdb',
@@ -92,15 +94,15 @@ const DATEIEN = {
   'src/figur/bewegung.js': '28d5a4c150e9',
   'src/figur/kleidung.js': 'c0d9d08f4009',
   'src/figur/koerperfeld.js': 'e5c6bfbd2292',
-  'src/figur/mara.js': '0ff8e654f383',
-  'src/figur/schal.js': '409e3d5d4271',
-  'src/figur/steuerung.js': '3a1457ae75cf',
+  'src/figur/mara.js': 'e4f1bd42cfb0',
+  'src/figur/schal.js': '76ac4a743720',
+  'src/figur/steuerung.js': '03ade6272a52',
   'src/figur/stoffe.js': '97e6e80b652f',
   'src/grafik.js': '69cb49046184',
   'src/kamera.js': '3106916ed414',
-  'src/main.js': '913f09217082',
+  'src/main.js': '930d9e0e7271',
   'src/speicher.js': '14760828b32f',
-  'src/ton.js': '74cf93f15b21',
+  'src/ton.js': '9ebb40f71fc6',
   'src/weg.js': '9c2c3197f1cd',
   'src/welt/atmosphaere.js': '8336a4ddaa12',
   'src/welt/eis.js': 'fac33d449c7b',
@@ -111,7 +113,7 @@ const DATEIEN = {
   'src/welt/spuren.js': 'b9bebe08d002',
   'src/welt/wetter.js': 'f2fc12d2251b',
   'texte.js': 'adf9b55c102e',
-  'src/version.js': '9abf10a03942',
+  'src/version.js': '74a960f61015',
 };
 /* LISTE-ENDE */
 

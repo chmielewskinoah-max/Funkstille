@@ -7,11 +7,11 @@ import { mische, weich, rauschen } from './welt/rauschen.js';
 /** Wie laut die einzelnen Klänge gegeneinander sind. Hier kann man fein abmischen. */
 const LAUT = {
   grollen: 0.75, brausen: 1.25, heulen: 1.5, rieseln: 0.22, kapuze: 0.2, zelt: 0.8,
-  schritt: 0.40, stoff: 0.12, metall: 0.025, atem: 0.48, schreck: 0.5, rutschen: 0.5,
+  schritt: 0.55, stoff: 0.09, metall: 0.02, atem: 0.48, schreck: 0.45, schrei: 0.5, rutschen: 0.4, tod: 0.95,
   eis: 0.42, lawine: 0.5,
 };
 const EIS_ALLE = [16, 42], LAWINE_ALLE = [70, 160]; // Sekunden Pause von/bis
-const DATEIEN = { schritt: 8, stoff: 4, metall: 3, ein: 3, aus: 3, schreck: 2, eis: 4, rutschen: 0, lawine: 0, flattern: 0 }; // Anzahl, 0 = nur eine ohne Nummer
+const DATEIEN = { schritt: 8, stoff: 4, metall: 3, ein: 3, aus: 3, schreck: 2, eis: 4, schrei: 0, tod: 0, rutschen: 0, lawine: 0, flattern: 0 }; // Anzahl, 0 = nur eine ohne Nummer
 const FERNES_EIS = [[0.9, -0.4], [0.5, -0.85], [-0.8, -0.6]]; // aus diesen Richtungen (x, z) knackt es
 const TAKT = 0.05; // so oft (Sekunden) werden die Regler nachgestellt
 
@@ -58,6 +58,7 @@ export class Ton {
     this.alles = regler(bremse);
     this.dumpf = filter(this.alles, 'lowpass', 20000);      // im Menü und nach einem Absturz klingt alles wie durch Watte
     this.wind = regler(this.dumpf); this.mara = regler(this.dumpf);
+    this.ende = regler(this.alles); // der Aufschlag, nie gedämpft
 
     const r1 = this.rauschen(5.3), r2 = this.rauschen(8.9), w = {};
     w.seite = seite(this.wind);
@@ -138,14 +139,24 @@ export class Ton {
     this.faellt = true; if (this.still) return;
     this.spiele('schreck', { laut: LAUT.schreck });
     this.gleiten = this.spiele('rutschen', { laut: LAUT.rutschen, nach: 0.05 });
-    this.dumpf.frequency.setTargetAtTime(260, this.ctx.currentTime + 0.55, 0.12); // das Bild wird weiß, der Ton dumpf
+    this.schreien = this.spiele('schrei', { laut: LAUT.schrei, tempo: zwischen([0.97, 1.03]), nach: 0.16 });
+  }
+
+  /** Ende des Sturzes: Schrei und Rutschen brechen ab, dann der dumpfe Schlag */
+  aufschlag() {
+    if (this.still) return;
+    this.verstumme(0.015);
+    this.spiele('tod', { laut: LAUT.tod, ziel: this.ende });
+  }
+
+  verstumme(traege) {
+    for (const k of [this.gleiten, this.schreien]) k?.g.gain.setTargetAtTime(0, this.ctx.currentTime, traege);
+    this.gleiten = this.schreien = null;
   }
 
   neustart() {
     this.faellt = false; if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    this.gleiten?.g.gain.setTargetAtTime(0, t, 0.08); this.gleiten = null;
-    this.dumpf.frequency.cancelScheduledValues(t); this.dumpf.frequency.setTargetAtTime(this.offenBis(), t + 0.15, 0.35);
+    this.verstumme(0.08);
   }
 
   offenBis() { return this.ort === 'menue' ? 700 : 20000; }
@@ -153,7 +164,7 @@ export class Ton {
   /** 'draussen', 'menue' (dumpf und leiser) oder 'mara' (Ansicht drinnen, still) */
   wechsle(ort) {
     if (ort === this.ort) return; this.ort = ort;
-    if (this.ctx && !this.faellt) this.dumpf.frequency.setTargetAtTime(this.offenBis(), this.ctx.currentTime, 0.12);
+    if (this.ctx) this.dumpf.frequency.setTargetAtTime(this.offenBis(), this.ctx.currentTime, 0.12);
   }
 
   // ---------- in jedem Bild ----------
@@ -167,7 +178,7 @@ export class Ton {
     const stelle = (regler, wert, traege = 0.12) => regler.setTargetAtTime(wert, jetzt, traege);
 
     stelle(this.alles.gain, werte.lautstaerke ** 1.6 * 1.5 * { draussen: 1, menue: 0.45, mara: 0 }[this.ort], 0.15);
-    stelle(this.wind.gain, werte.lautWind ** 1.6 * 1.6); stelle(this.mara.gain, werte.lautMara ** 1.6 * 1.6);
+    stelle(this.wind.gain, werte.lautWind ** 1.6 * 1.6); stelle(this.mara.gain, werte.lautMara ** 1.6 * 1.6); stelle(this.ende.gain, werte.lautMara ** 1.6 * 1.6);
 
     // Windschatten: Steht der Hang oder ein Fels auf der Seite, von der es weht?
     const { x: rx, z: rz } = wind.richtung; let wand = 0;
