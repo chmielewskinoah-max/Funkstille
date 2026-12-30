@@ -3,12 +3,13 @@ import * as THREE from '../../lib/three.module.js';
 import { mitAtmosphaere, U } from './atmosphaere.js';
 import { rauschen } from './rauschen.js';
 import { erstelleEis } from './eis.js';
+import { erstelleZelt } from './zelt.js';
 
 export function erstelleGelaende(boden, weg, level, landschaft) {
   const gruppe = new THREE.Group();
   gruppe.add(hang(boden), felsen(boden, landschaft.felsen));
   if (level.eis) gruppe.add(erstelleEis(boden, weg, level.eis, landschaft.eis));
-  if (level.zelt) gruppe.add(zelt(boden, weg, level.zelt));
+  if (level.zelt) gruppe.add(erstelleZelt(boden, level.zelt));
   return gruppe;
 }
 
@@ -101,39 +102,5 @@ function felsen(boden, { formen, blaetter }) {
     netz.receiveShadow = true; netz.name = 'felsen';
     gruppe.add(netz);
   });
-  return gruppe;
-}
-
-/** Kleines Firstzelt im Windschatten, halb eingeschneit */
-function zelt(boden, weg, { drehung }) {
-  const { x, z } = boden.zeltplatz, L = 1.15, B = 0.86, H = 1.12, gruppe = new THREE.Group();
-  const stoff = (farbe, staub) => mitAtmosphaere(new THREE.MeshLambertMaterial({ color: farbe, side: THREE.DoubleSide }), { art: 'figur', staub, festesLicht: 0.5 });
-  // Dach: u = von links unten über den First nach rechts unten, v = von vorn nach hinten
-  const M = 24, N = 16, ort = [], index = [];
-  for (let j = 0; j <= N; j++) for (let i = 0; i <= M; i++) {
-    const u = i / M * 2 - 1, v = j / N * 2 - 1, a = Math.abs(u);
-    const durch = Math.sin(a * Math.PI) * Math.cos(v * Math.PI / 2);          // Stoff hängt zwischen den Stangen durch
-    const first = 1 - 0.09 * (1 - v * v) - 0.02 * Math.sin(v * 7);
-    ort.push(u * B * (1 + 0.10 * a) - Math.sign(u) * durch * 0.10, (1 - a) * H * first - durch * 0.09, v * L * (1 - 0.10 * a));
-    if (i < M && j < N) { const k = j * (M + 1) + i; index.push(k, k + M + 1, k + 1, k + 1, k + M + 1, k + M + 2); }
-  }
-  const dach = new THREE.BufferGeometry();
-  dach.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); dach.setIndex(index); dach.computeVertexNormals();
-  const plane = new THREE.Mesh(dach, stoff(0x96571f, 0.85)); plane.castShadow = true; plane.name = 'zelt';
-  gruppe.add(plane);
-  // Vorder- und Rückwand; vorn steht der Eingang einen Spalt offen
-  const wand = new THREE.Shape([new THREE.Vector2(-B, 0), new THREE.Vector2(B, 0), new THREE.Vector2(0, H * 0.97)]);
-  const spalt = new THREE.Shape([new THREE.Vector2(-0.30, 0), new THREE.Vector2(0.10, 0), new THREE.Vector2(0.02, H * 0.80)]);
-  const form = (s, farbe, tief, staub) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(s), stoff(farbe, staub)); m.position.z = tief; gruppe.add(m); };
-  form(wand, 0x74441c, L * 0.93, 0.4); form(wand, 0x74441c, -L * 0.93, 0.4); form(spalt, 0x120e0c, -L * 0.94, 0);
-  // Stangen und Abspannleinen
-  const stab = (a, b, r) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 5), stoff(0x2a2d31, 0.2)), v = new THREE.Vector3(...b).sub(new THREE.Vector3(...a));
-    m.scale.y = v.length(); m.position.set(...a).addScaledVector(v, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); gruppe.add(m);
-  };
-  for (const v of [-1, 1]) { stab([0, 0, v * L * 0.97], [0, H * 1.10, v * L * 0.97], 0.018); stab([0, H * 1.06, v * L * 0.97], [0, 0.02, v * (L + 1.15)], 0.006); }
-  gruppe.position.set(x, boden.hoehe(x, z) - 0.13, z);
-  gruppe.rotation.y = THREE.MathUtils.degToRad(drehung);
-  boden.hindernisse.push({ x, z, r: 1.15 });
   return gruppe;
 }

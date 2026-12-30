@@ -104,6 +104,6 @@ export const LEVEL1 = {
     { art: 'fall', raster: 0.45, punkte: [[-36, -103, 1.6, 0.5], [-24, -101, 2.8, 1.2], [-13, -98, 3.4, 1.2], [-7, -96, 3.2, 0.7]] },
   ],
 
-  // Maras kleines Zelt am Start
-  zelt: { nach: 8.4, seite: -3.1, drehung: -40 },
+  // Maras kleines Zelt am Start. lagerfeuer: false nimmt die Feuerstelle weg
+  zelt: { nach: 8.4, seite: -3.1, drehung: -40, lagerfeuer: true },
 };

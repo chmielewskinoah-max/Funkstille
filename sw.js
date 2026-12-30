@@ -1,8 +1,8 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = '7478061';
-const INFO = { nummer: '1.17', neues: 'Neuer Todesklang, wählbar' };
+const VERSION = 'c0174a6';
+const INFO = { nummer: '1.18', neues: 'Neues Zelt, Lagerfeuer' };
 const DATEIEN = {
   'einstellungen.js': '7d9b20b59e33',
   'figur/auge.webp': '163ea68c0d21',
@@ -74,7 +74,7 @@ const DATEIEN = {
   'landschaft/felsen-klein-ton.webp': '59c0b1a195e7',
   'landschaft/felsen.bin': 'aafd3f3ad074',
   'landschaft/schnee.webp': '6954187a269c',
-  'level/level1.js': '6680b3ad80ac',
+  'level/level1.js': 'a988201a4af2',
   'lib/BufferGeometryUtils.js': '319782169ed4',
   'lib/GLTFLoader.js': '7bbda9f3af9b',
   'lib/SkeletonUtils.js': 'eedd768765d6',
@@ -85,7 +85,7 @@ const DATEIEN = {
   'lib/three.core.js': '613e370f7663',
   'lib/three.module.js': '104f56145899',
   'manifest.json': '7f25fa2550cb',
-  'neuigkeiten.js': '34fc2142bb45',
+  'neuigkeiten.js': '9424a9f90f76',
   'src/anzeige/betrachter.js': '266ff299b4bf',
   'src/anzeige/leistung.js': '806a4f1666ef',
   'src/anzeige/menue.js': 'cfd3d2fcdcdb',
@@ -107,14 +107,15 @@ const DATEIEN = {
   'src/weg.js': '9c2c3197f1cd',
   'src/welt/atmosphaere.js': '8336a4ddaa12',
   'src/welt/eis.js': 'fac33d449c7b',
-  'src/welt/gelaende.js': '0e3fd33cfe32',
+  'src/welt/gelaende.js': 'a2855cd3b384',
   'src/welt/kulisse.js': 'a7f0af6b6206',
   'src/welt/oberflaeche.js': '7ad38367827a',
   'src/welt/rauschen.js': '6faf5c320c6a',
   'src/welt/spuren.js': 'b9bebe08d002',
   'src/welt/wetter.js': 'f2fc12d2251b',
+  'src/welt/zelt.js': '1c4cc35e53ed',
   'texte.js': 'adf9b55c102e',
-  'src/version.js': '6e05b3864888',
+  'src/version.js': 'bedaa9deb943',
 };
 /* LISTE-ENDE */
 

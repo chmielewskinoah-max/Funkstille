@@ -1,4 +1,4 @@
 // Wird automatisch geschrieben von werkzeuge/app-bauen.mjs
-export const VERSION = '7478061';
-export const NUMMER = '1.17';
-export const NEUES = 'Neuer Todesklang, wählbar';
+export const VERSION = 'c0174a6';
+export const NUMMER = '1.18';
+export const NEUES = 'Neues Zelt, Lagerfeuer';
