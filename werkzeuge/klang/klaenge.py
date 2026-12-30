@@ -145,36 +145,50 @@ def aufnahme_tief(name, tiefer=1.0):
     return resample_poly(q, int(100 * tiefer), 100) if tiefer != 1 else q
 
 
-# Ein Aufschlag je Untergrund: erst der Körper (bei allen gleich schwer), dann das, worauf sie fällt
+# Ein Körper prallt auf, fliegt kurz wieder hoch, kommt noch einmal auf und rutscht aus
+TREFFER = ((0.0, 1.0), (0.36, 0.55), (0.60, 0.30))   # (Sekunde, Wucht)
+
+
+def koerper(x, z, ab, wucht):
+    """was bei jedem Aufkommen gleich ist: dumpfer Körper, Klatschen der dicken Jacke, Klappern der Ausrüstung"""
+    n = int(0.3 * R); t = np.arange(n) / R; f = 75 + 110 * np.exp(-t * 45)
+    lege(x, np.sin(2 * np.pi * np.cumsum(f) / R) * np.clip(t / 0.003, 0, 1) * np.exp(-t / 0.05), ab, 0.55 * wucht)
+    lege(x, aufnahme_tief('aufprall-schlag', 0.85)[:int(0.22 * R)] * np.exp(-np.arange(int(0.22 * R)) / R / 0.07), ab, 0.8 * wucht)
+    lege(x, band(z.standard_normal(n), 500, 3500) * np.exp(-t / 0.022), ab, 0.55 * wucht)      # klatschender Stoff
+    lege(x, band(aufnahme_tief(f'cloth{z.integers(1, 5)}', 0.9), 300, 6000), ab + 0.012, 0.35 * wucht)
+    for i in range(3):  # Karabiner und Pickel am Rucksack
+        m = int(0.09 * R); tm = np.arange(m) / R; ton = z.uniform(1900, 3600)
+        lege(x, (np.sin(2 * np.pi * ton * tm) + 0.6 * np.sin(2 * np.pi * ton * 1.51 * tm)) * np.exp(-tm / 0.018), ab + z.uniform(0.005, 0.07), 0.09 * wucht)
+
+
 def aufschlag(art):
-    z = np.random.default_rng({'schnee': 33, 'eis': 34, 'stein': 35}[art]); n = int(2.8 * R); t = np.arange(n) / R; x = np.zeros(n)
-    lege(x, aufnahme_tief('aufprall-schlag', 1.3), 0, 0.8)
-    lege(x, aufnahme_tief('aufprall-weich', 1.2), 0.005, 0.7)
-    f = 42 + 70 * np.exp(-t * 20); x += np.sin(2 * np.pi * np.cumsum(f) / R) * np.clip(t / 0.004, 0, 1) * np.exp(-t / 0.16) * 0.55
-    if art == 'schnee':  # dumpfes „Wumpf“, der Schnee gibt nach und rieselt hinterher
-        x += band(z.standard_normal(n), 120, 750) * huelle([(0, 0), (.012, 1), (.09, .5), (.3, .08), (.6, 0), (2.8, 0)], n) * 2.2
-        lege(x, aufnahme_tief('stapfen-2', 1.5), 0.01, 0.75); lege(x, aufnahme_tief('stapfen-5', 1.35), 0.07, 0.5)
-        x += band(z.standard_normal(n), 900, 3800) * huelle([(0, 0), (.08, 0), (.2, 1), (.7, .3), (1.6, 0), (2.8, 0)], n) * 0.09
-        x = band(x, None, 4500)
-    elif art == 'eis':  # heller Knall, das Eis bricht, Splitter klirren nach
-        x += band(z.standard_normal(n), 1400, 7000) * np.exp(-t / 0.02) * 1.3
-        lege(x, aufnahme_tief('ice-4', 1.15), 0.004, 0.75); lege(x, aufnahme_tief('aufprall-glas-1', 1.5), 0.012, 0.55); lege(x, aufnahme_tief('ice-2', 1.6), 0.18, 0.3)
-        for ort in np.sort(z.uniform(0.09, 1.1, 14)):
-            lege(x, aufnahme_tief(f'aufprall-glas-{z.integers(2, 4)}', z.uniform(0.7, 1.2)), ort, 0.32 * np.exp(-ort * 2.2) + 0.03)
-    else:  # hart und trocken, Knacken, dann poltern Steine hinterher
-        x += band(z.standard_normal(n), 600, 3200) * np.exp(-t / 0.028) * 1.5
-        lege(x, aufnahme_tief('aufprall-stein-1'), 0, 0.85)
-        for ort, laut in ((0.004, 1.0), (0.033, 0.7), (0.07, 0.45)):
-            m = int(0.02 * R); i = int(ort * R); x[i:i + m] += band(z.standard_normal(m), 700, 4200) * np.exp(-np.arange(m) / R / 0.0035) * laut * 2.5
-        for ort in np.sort(z.uniform(0.14, 1.5, 11)):
-            lege(x, band(aufnahme_tief(f'aufprall-stein-{z.integers(1, 3)}', z.uniform(0.55, 0.9)), 250, 5000)[:int(0.14 * R)] * np.exp(-np.arange(int(0.14 * R)) / R / 0.04), ort, 0.45 * np.exp(-ort * 1.6) + 0.04)
-    x = np.tanh(x * 1.1)
-    return blende(echo(x, 1.4, 2500, z)[:n] * 0.35 + x, 0.001, 0.6)
+    z = np.random.default_rng({'schnee': 33, 'eis': 34, 'stein': 35}[art]); n = int(2.0 * R); t = np.arange(n) / R; x = np.zeros(n)
+    for nr, (ab, wucht) in enumerate(TREFFER):
+        koerper(x, z, ab, wucht); m = int(0.34 * R); tm = np.arange(m) / R
+        if art == 'schnee':  # hell und knirschend: der Schnee wird zusammengestaucht und spritzt weg
+            lege(x, band(aufnahme_tief(f'stapfen-{(2, 5, 7)[nr]}'), 250, 9000), ab, 1.0 * wucht)
+            lege(x, band(koerner(z, huelle([(0, 1), (.05, .6), (.16, .1), (.34, 0)], m), 3200, 900, 6000), 700, None), ab, 0.55 * wucht)
+            lege(x, band(z.standard_normal(m), 2000, 8000) * huelle([(0, 0), (.02, 1), (.12, .35), (.34, 0)], m), ab + 0.02, 0.22 * wucht)
+        elif art == 'eis':
+            lege(x, band(z.standard_normal(m), 1600, 8000) * np.exp(-tm / 0.014), ab, 0.8 * wucht)
+            lege(x, aufnahme_tief('ice-4', 0.9)[:m] * np.exp(-tm / 0.09), ab + 0.004, 0.8 * wucht)
+            lege(x, aufnahme_tief(f'aufprall-glas-{2 + nr % 2}', 1.1), ab + 0.02, 0.35 * wucht)
+        else:
+            lege(x, band(z.standard_normal(m), 900, 4500) * np.exp(-tm / 0.018), ab, 0.9 * wucht)
+            lege(x, aufnahme_tief(f'aufprall-stein-{1 + nr % 2}', 0.8)[:m] * np.exp(-tm / 0.07), ab, 0.75 * wucht)
+            for ort in (0.003, 0.028):  # Knacken
+                k = int(0.02 * R); lege(x, band(z.standard_normal(k), 800, 4500) * np.exp(-np.arange(k) / R / 0.0035), ab + ort, 0.6 * wucht)
+    # ausrutschen und liegen bleiben
+    v = huelle([(0, 0), (.68, 0), (.78, 1), (1.1, .45), (1.45, 0), (2.0, 0)], n)
+    if art == 'schnee': lege(x, band(koerner(z, v, 1500, 700, 5000), 500, None) + band(z.standard_normal(n), 600, 5000) * v * 0.5, 0, 0.28)
+    elif art == 'eis': lege(x, band(z.standard_normal(n), 2500, 7000) * v, 0, 0.14)
+    else:
+        for ort in np.sort(z.uniform(0.72, 1.35, 7)):
+            k = int(0.12 * R); lege(x, band(aufnahme_tief(f'aufprall-stein-{z.integers(1, 3)}', z.uniform(0.6, 0.9)), 300, 5000)[:k] * np.exp(-np.arange(k) / R / 0.03), ort, 0.3 * (1.4 - ort))
+    x = np.tanh(band(x, 60, None) * 1.15)
+    return blende(x + echo(x, 0.6, 4000, z)[:n] * 0.12, 0.001, 0.3)
 
 
-schreibe('schrei', schrei(), 0.8)
-if len(sys.argv) > 2:  # zum Vergleichen: die anderen beiden Schreie
-    for n in 'bc': schreibe(f'schrei-{n}', schrei(f'schrei-{n}'), 0.8)
 for art in ('schnee', 'eis', 'stein'): schreibe(f'tod-{art}', aufschlag(art), 0.92)
 
 # ---------- Weit weg: Eis knackt, Schnee geht ab. Das Echo der Wände ist mit eingerechnet ----------

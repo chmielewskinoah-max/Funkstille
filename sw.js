@@ -1,8 +1,8 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = '1dc02cf';
-const INFO = { nummer: '1.14', neues: 'Aufprall je Untergrund' };
+const VERSION = '39ebae2';
+const INFO = { nummer: '1.15', neues: 'Aufprall mit Abprallen' };
 const DATEIEN = {
   'einstellungen.js': '20a0f51a11f5',
   'figur/auge.webp': '163ea68c0d21',
@@ -57,9 +57,9 @@ const DATEIEN = {
   'klang/stoff-2.mp3': '1abe064fa1b2',
   'klang/stoff-3.mp3': 'c16051c83280',
   'klang/stoff-4.mp3': '8340ac33b916',
-  'klang/tod-eis.mp3': 'e12e88338f6f',
-  'klang/tod-schnee.mp3': 'e75dfee7b84d',
-  'klang/tod-stein.mp3': '793d2247830b',
+  'klang/tod-eis.mp3': 'ead79e788d3e',
+  'klang/tod-schnee.mp3': 'b21db0d44891',
+  'klang/tod-stein.mp3': '3c181f6d6e3d',
   'landschaft/berge.bin': 'd167224caef0',
   'landschaft/berge.webp': '0b9b91ada20f',
   'landschaft/eis-gross-richtung.webp': '947894e664b1',
@@ -86,7 +86,7 @@ const DATEIEN = {
   'lib/three.core.js': '613e370f7663',
   'lib/three.module.js': '104f56145899',
   'manifest.json': '7f25fa2550cb',
-  'neuigkeiten.js': '95408dd20955',
+  'neuigkeiten.js': '108763d8922a',
   'src/anzeige/betrachter.js': '266ff299b4bf',
   'src/anzeige/leistung.js': '806a4f1666ef',
   'src/anzeige/menue.js': 'cfd3d2fcdcdb',
@@ -115,7 +115,7 @@ const DATEIEN = {
   'src/welt/spuren.js': 'b9bebe08d002',
   'src/welt/wetter.js': 'f2fc12d2251b',
   'texte.js': 'adf9b55c102e',
-  'src/version.js': 'ed29aa71d890',
+  'src/version.js': '17d4b78b25ee',
 };
 /* LISTE-ENDE */
 
