@@ -54,7 +54,7 @@ export class Ton {
 
     const bremse = ctx.createDynamicsCompressor(); // fängt laute Spitzen ab
     bremse.threshold.value = -10; bremse.knee.value = 8; bremse.ratio.value = 8; bremse.attack.value = 0.004; bremse.release.value = 0.2;
-    bremse.connect(regler(ctx.destination, 0.85)); // auch bei vollem Sturm und voller Lautstärke übersteuert nichts
+    bremse.connect(regler(ctx.destination, 0.8)); // auch bei vollem Sturm und voller Lautstärke übersteuert nichts
     this.alles = regler(bremse);
     this.dumpf = filter(this.alles, 'lowpass', 20000);      // im Menü und nach einem Absturz klingt alles wie durch Watte
     this.wind = regler(this.dumpf); this.mara = regler(this.dumpf);

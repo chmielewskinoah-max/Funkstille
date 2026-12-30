@@ -1,7 +1,7 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = 'cb79606';
+const VERSION = '68af6f1';
 const INFO = { nummer: '1.16', neues: 'Eis und Fels härter' };
 const DATEIEN = {
   'einstellungen.js': '20a0f51a11f5',
@@ -104,7 +104,7 @@ const DATEIEN = {
   'src/kamera.js': '3106916ed414',
   'src/main.js': '93a4162487a3',
   'src/speicher.js': '14760828b32f',
-  'src/ton.js': 'e2e0f68eaadb',
+  'src/ton.js': 'ff69b2277352',
   'src/weg.js': '9c2c3197f1cd',
   'src/welt/atmosphaere.js': '8336a4ddaa12',
   'src/welt/eis.js': 'fac33d449c7b',
@@ -115,7 +115,7 @@ const DATEIEN = {
   'src/welt/spuren.js': 'b9bebe08d002',
   'src/welt/wetter.js': 'f2fc12d2251b',
   'texte.js': 'adf9b55c102e',
-  'src/version.js': '0f7cd0367407',
+  'src/version.js': '0c020fa3af88',
 };
 /* LISTE-ENDE */
 
