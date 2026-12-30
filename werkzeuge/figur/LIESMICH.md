@@ -30,7 +30,7 @@ Die beiden Referenzbilder liegen **nicht** im Projekt. Ohne sie baut `kopf.py` d
 Die Gesichtsform wurde einmal daraus gemessen (`passform.py`, `passform2.py`, `bias.py`, `lidform.py`) und steckt fertig in den `.npz`-Dateien.
 
 Schnell geändert sind in `foto.py` die Brauen (`BRAUE`: Form in Millimetern, `BRAUE_TIEFER` und `BRAUE_NEIGUNG`: Höhe und Tilt) und die Lippenfarbe (`LIPPEN`), in `lider.py` die Wimpern (`WIMPERN`),
-in `pack.py` die Weite des Schlauchschals (`SCHAL_WEITE`) und die Form der Skibrille (`BRILLE`).
+in `pack.py` die Weite des Schlauchschals (`SCHAL_WEITE`) und die Form der Skibrille (`BRILLE`). In `hueftform.py` steht, wie rund die Hose hinten ist (`WUELSTE`).
 
 ## Bauen
 

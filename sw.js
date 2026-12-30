@@ -1,15 +1,15 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = '9a63f5c';
-const INFO = { nummer: '1.06', neues: 'Schal wie echter Stoff' };
+const VERSION = '382cedd';
+const INFO = { nummer: '1.07', neues: 'Hose hinten runder' };
 const DATEIEN = {
   'einstellungen.js': '4852e8ee3624',
   'figur/auge.webp': '163ea68c0d21',
-  'figur/berg-abstand.bin': 'bdd1a39081c5',
+  'figur/berg-abstand.bin': 'a76c75018744',
   'figur/berg-farbe.webp': 'e5fc7c2e43fe',
   'figur/berg-fein.webp': '45d1f54e76d7',
-  'figur/berg.glb': '0365e97026ca',
+  'figur/berg.glb': 'b0ea0d0b108a',
   'figur/haar.webp': 'a383042308e3',
   'figur/haut-fein.webp': '0abbcdd328d6',
   'figur/haut.webp': '21870958fe68',
@@ -37,7 +37,7 @@ const DATEIEN = {
   'lib/three.core.js': '613e370f7663',
   'lib/three.module.js': '104f56145899',
   'manifest.json': '7f25fa2550cb',
-  'neuigkeiten.js': '4fc01bc35dce',
+  'neuigkeiten.js': '0b11f848ea78',
   'src/anzeige/betrachter.js': '266ff299b4bf',
   'src/anzeige/leistung.js': '806a4f1666ef',
   'src/anzeige/menue.js': 'cfd3d2fcdcdb',
@@ -64,7 +64,7 @@ const DATEIEN = {
   'src/welt/spuren.js': '7ca620fc3acf',
   'src/welt/wetter.js': 'fe2711b05ea3',
   'texte.js': 'adf9b55c102e',
-  'src/version.js': '1a066e07ea3b',
+  'src/version.js': 'ff0e4b9e1caf',
 };
 /* LISTE-ENDE */
 

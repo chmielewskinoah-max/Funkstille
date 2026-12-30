@@ -5,6 +5,7 @@
 //  Danach wie immer: node werkzeuge/app-bauen.mjs
 // ============================================================
 export const NEUIGKEITEN = [
+  { version: '1.07', text: 'Hose hinten runder' },
   { version: '1.06', text: 'Schal wie echter Stoff' },
   { version: '1.05', text: 'Bergausrüstung verbessert' },
   { version: '1.04', text: 'Grafikstufen Mara und Landschaft' },

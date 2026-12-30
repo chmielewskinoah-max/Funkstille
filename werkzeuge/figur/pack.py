@@ -287,8 +287,9 @@ def rein(name, q, nq, T, uv=None, W=None, **k):
     if len(schlecht):      # winzige Dreiecke ohne Fläche: Richtung vom nächsten guten Punkt nehmen
         gut = np.where(np.linalg.norm(nq, axis=1) > .5)[0]; nq = nq.copy(); nq[schlecht] = nq[gut[cKDTree(q[gut]).query(q[schlecht])[1]]]
     j, w = beste4(W); return g.netz(name, q, nq, T, uv=np.zeros((len(q), 2)) if uv is None else uv, gelenke=j, gewichte=w, material=g.material(name), skin=sk, **k)
-rein('kleid_berg', q, hn, T2, ex[:, 3:5], hW, hohl=hh.frei(dicht, q, hn, .10, 20, ab=.003)); rein('kleid_pack', tp, tn, tT, tuv, tW, hohl=hh.frei(dicht, tp, tn, .10, 20, ab=.003))
-for name, t_ in (('teile_berg', tz), ('teile_schuhe', sz), ('teile_pickel', pz)): rein(name, t_[0], t_[1], t_[2], None, t_[4], farbe=t_[3], hohl=hh.frei(dicht, t_[0], t_[1], .05, 14, ab=.0008)); print(name, len(t_[2]))
+from hueftform import forme, glaette, verfeinere
+p_, n_, t_, w_, uv_, ho_ = verfeinere(q, hn, T2, NR, hW, ex[:, 3:5], hh.frei(dicht, q, hn, .10, 20, ab=.003)); p_, n_ = forme(*glaette(p_, n_, w_, NR), w_, NR); print('Hose hinten:', len(t_)-len(T2), 'Dreiecke mehr'); rein('kleid_berg', p_, n_, t_, uv_, w_, hohl=ho_); tz = [*tz]; ho_ = hh.frei(dicht, tz[0], tz[1], .05, 14, ab=.0008); tz[:2] = forme(tz[0], tz[1], tz[4], NR); rein('kleid_pack', tp, tn, tT, tuv, tW, hohl=hh.frei(dicht, tp, tn, .10, 20, ab=.003))
+for name, t_ in (('teile_berg', tz), ('teile_schuhe', sz), ('teile_pickel', pz)): rein(name, t_[0], t_[1], t_[2], None, t_[4], farbe=t_[3], hohl=ho_ if name == 'teile_berg' else hh.frei(dicht, t_[0], t_[1], .05, 14, ab=.0008)); print(name, len(t_[2]))
 rein('teile_hand', HANDS[0], HANDS[1], HANDS[2], None, HANDS[4], farbe=HANDS[3], hohl=hh.frei(dicht, HANDS[0], HANDS[1], .03, 14, ab=.0008))
 rein('glas', *GLAS, None, np.tile(KOPF, (len(GLAS[0]), 1)), hohl=GLAS_RAND)
 for name, t_ in (('fell', FELL), ('haar_berg', STR)): rein(name, t_[0], t_[1], t_[2], t_[3], np.tile(KOPF, (len(t_[0]), 1)), hohl=np.broadcast_to(t_[4], len(t_[0])).copy(), farbe=np.stack([t_[5]/2, t_[6], t_[5]/2, np.ones(len(t_[0]))], 1)); print(name, len(t_[2]))
@@ -298,7 +299,7 @@ g.speichere(AUS+'/berg.glb'); print(os.path.getsize(AUS+'/berg.glb')//1024, 'KB'
 import json; from scipy.spatial import ConvexHull
 FEIN, GROB = .005, .02
 # So steht Mara im Spiel (Arme hängen), nicht wie beim Bauen mit abgespreizten Armen; haltung.json = Lage jedes Knochens, gemessen im Spiel
-LAGE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'haltung.json'))); LAGE = np.array([LAGE.get(n_, np.eye(4)[:3]) for n_ in NAMEN]); stelle = lambda p_, W_: np.einsum('nj,jab,nb->na', W_/W_.sum(1, keepdims=True), LAGE, np.c_[p_, np.ones(len(p_))]); qs, hqs, tps = stelle(q, hW), stelle(hq, HANDS[4]), stelle(tp, tW)
+LAGE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'haltung.json'))); LAGE = np.array([LAGE.get(n_, np.eye(4)[:3]) for n_ in NAMEN]); stelle = lambda p_, W_: np.einsum('nj,jab,nb->na', W_/W_.sum(1, keepdims=True), LAGE, np.c_[p_, np.ones(len(p_))]); qs, hqs, tps = stelle(forme(q, hn, hW, NR)[0], hW), stelle(hq, HANDS[4]), stelle(tp, tW)
 def fuelle(voll, lo, a_, t_):
     """Dreiecke als Punkte in ein feines Gitter malen"""
     nf = np.array(voll.shape); d_ = a_[t_]; l_ = np.linalg.norm(d_-np.roll(d_, 1, 1), axis=-1).max(1)
