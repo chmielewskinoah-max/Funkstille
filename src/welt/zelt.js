@@ -1,5 +1,5 @@
-// Maras Firstzelt am Start: Stoffbahnen mit Falten, offener Eingang mit Licht, Gestänge, Leinen, Schnee,
-// Ausrüstung und ein erloschenes Lagerfeuer. Alles wird hier berechnet, es gibt keine Modelldateien.
+// Maras Lager am Start: Firstzelt mit offenem Eingang, Gestänge und Leinen, Schnee darauf und daran,
+// Packtasche, Seil, Eispickel und ein erloschenes Lagerfeuer. Alles wird hier berechnet, es gibt keine Modelldateien.
 import * as THREE from '../../lib/three.module.js';
 import { mitAtmosphaere } from './atmosphaere.js';
 import { rauschen } from './rauschen.js';
@@ -7,26 +7,28 @@ import { rauschen } from './rauschen.js';
 const BREIT = 0.98, LANG = 1.30, HOCH = 1.24;   // halbe Breite, halbe Länge, Höhe in Metern
 /** Wie stark das Zelt im Wind wackelt. 0 = steht still, 2 = doppelt so stark */
 const WACKELN = 1;
+const FARBE = { oben: '#d07a3f', unten: '#ad5c2a', verstaerkt: '#7d4120', wanne: '#2a2b2d' };
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const OBEN = V(0, 1, 0);
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const glocke = (x, breit) => Math.exp(-((x / breit) ** 2));
+const SCHRAEG = Math.hypot(BREIT, HOCH);                 // Länge der Dachschräge
 const first = (v) => HOCH * (1 - 0.055 * (1 - v * v));   // der First hängt in der Mitte etwas durch
 const NEIGUNG = V(HOCH, BREIT, 0).normalize();           // zeigt vom rechten Dach nach außen
 
+// ---------- Form ----------
 /** Ein Punkt auf dem Dach. s = -1 links / 1 rechts, u = 0 Boden bis 1 First, v = -1 vorn bis 1 hinten */
 function dach(s, u, v, mehr = 0) {
   const bauch = Math.sin(Math.PI * Math.min(1, u)), mitte = 1 - v ** 4;
   let aus = -0.085 * bauch * mitte;                                                   // der Stoff hängt durch
   for (const q of [-0.5, 0.5]) aus += 0.085 * Math.exp(-(((u - 0.52) / 0.17) ** 2 + ((v - q) / 0.24) ** 2)); // die Leinen ziehen ihn heraus
-  aus += (rauschen(v * 9 + s * 5 + u * 3, u * 7) - 0.5) * 0.045 * bauch * mitte + (rauschen(v * 23, u * 5 + s) - 0.5) * 0.018 * (1 - u) * mitte;
+  aus += (rauschen(v * 5 + s * 5 + u * 2, u * 4) - 0.5) * 0.05 * bauch * mitte;
   aus += mehr;
   return V(s * (BREIT * (1 - u) + NEIGUNG.x * aus), first(v) * u + NEIGUNG.y * aus * (u > 0.02 ? 1 : 0), v * LANG * (1 - 0.015 * Math.sin(Math.PI * u)));
 }
 /** Ein Punkt auf einer Giebelwand. t = -1 bis 1 quer, u = Höhe, ende = -1 vorn / 1 hinten */
-function giebel(t, u, ende, mehr = 0) {
-  const falte = (rauschen(t * 8 + ende * 3, u * 9) - 0.5) * 0.04 * Math.sin(Math.PI * u) * (1 - t * t);
-  return V(t * BREIT * (1 - u), first(ende) * u, ende * (LANG - 0.03 * Math.sin(Math.PI * u) * (1 - t * t) + falte + mehr));
-}
+const giebel = (t, u, ende, mehr = 0) => V(t * BREIT * (1 - u), first(ende) * u, ende * (LANG - 0.03 * Math.sin(Math.PI * u) * (1 - t * t) + mehr));
 
 /** Fläche aus punkt(a, b) mit a, b = 0 bis 1. "frei" sagt, wo der Stoff flattern darf */
 function flaeche(M, N, punkt, uv = (a, b) => [a, b], frei = () => 0) {
@@ -43,77 +45,129 @@ function flaeche(M, N, punkt, uv = (a, b) => [a, b], frei = () => 0) {
   geo.setIndex(index); geo.computeVertexNormals();
   return geo;
 }
-
-// ---------- Stoffmuster ----------
-function leinwand(B, H, male) {
-  const f = document.createElement('canvas'); f.width = B; f.height = H;
-  male(f.getContext('2d'), B, H);
-  const t = new THREE.CanvasTexture(f); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
+/** Rohr entlang einer Kurve, dessen Dicke sich ändert: dicke(0 bis 1) */
+function rohr(punkte, dicke, teile = 24, rund = 7, zu = false) {
+  const kurve = new THREE.CatmullRomCurve3(punkte, zu), geo = new THREE.TubeGeometry(kurve, teile, 1, rund, zu), o = geo.attributes.position, m = V();
+  for (let j = 0; j <= teile; j++) {
+    kurve.getPointAt(zu ? (j % teile) / teile : j / teile, m);
+    for (let i = 0; i <= rund; i++) { const n = j * (rund + 1) + i, r = typeof dicke === 'number' ? dicke : dicke(j / teile, i % rund / rund); o.setXYZ(n, m.x + (o.getX(n) - m.x) * r, m.y + (o.getY(n) - m.y) * r, m.z + (o.getZ(n) - m.z) * r); }
+  }
+  if (typeof dicke !== 'number') geo.computeVertexNormals();
+  return geo;
 }
+
+// ---------- Oberflächen ----------
 const strich = (g, punkte, farbe, breite, muster = []) => { g.strokeStyle = farbe; g.lineWidth = breite; g.lineCap = 'round'; g.setLineDash(muster); g.beginPath(); punkte.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
-const naht = (g, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), o = [-dy / l * 4, dx / l * 4]; strich(g, [a, b], 'rgba(55,16,0,0.55)', 5); strich(g, [[a[0] + o[0], a[1] + o[1]], [b[0] + o[0], b[1] + o[1]]], 'rgba(255,208,160,0.55)', 1.5, [7, 6]); };
-/** Falten, die von einem Zugpunkt aus in den Stoff laufen */
-const zug = (g, x, y, richtung, weite, laenge, saat) => {
-  for (let i = 0; i < 16; i++) {
-    const w = richtung + (rauschen(saat, i * 3.7) - 0.5) * weite, l = laenge * (0.35 + rauschen(i * 1.9, saat) * 0.9), knick = (rauschen(i, saat * 2.3) - 0.5) * 0.3;
-    strich(g, [[x, y], [x + Math.cos(w) * l * 0.55, y + Math.sin(w) * l * 0.55], [x + Math.cos(w + knick) * l, y + Math.sin(w + knick) * l]], i % 2 ? 'rgba(255,196,120,0.13)' : 'rgba(60,16,0,0.17)', 2 + rauschen(i, saat) * 8);
+const flaecheFuellen = (g, punkte, farbe) => { g.fillStyle = farbe; g.beginPath(); punkte.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.fill(); };
+/** Doppelte Naht: zwei feine Stichreihen auf einem dunkleren Streifen */
+const naht = (g, a, b) => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), n = [-dy / l, dx / l], neben = (w) => [a, b].map(([x, y]) => [x + n[0] * w, y + n[1] * w]);
+  strich(g, neben(0), 'rgba(45,18,6,0.30)', 9); strich(g, neben(-3), 'rgba(35,14,4,0.55)', 1.4, [5, 4]); strich(g, neben(3), 'rgba(35,14,4,0.55)', 1.4, [5, 4]); strich(g, neben(4.6), 'rgba(255,215,175,0.16)', 1.2);
+};
+/**
+ * Baut Farbe und Falten einer Oberfläche. meter = echte Größe [breit, hoch]; hoehe(x, y) = Falten in Metern (y von unten);
+ * male(g, B, H) zeichnet die Farbe. Die Falten dunkeln die Farbe ab und geben dem Licht die Richtung.
+ */
+function oberflaeche(B, H, meter, hoehe, male, tiefe = 26) {
+  const b = B / 2, h = H / 2, f = new Float32Array(b * h), richtung = new Uint8Array(b * h * 4), px = meter[0] / b, py = meter[1] / h;
+  for (let j = 0; j < h; j++) for (let i = 0; i < b; i++) f[j * b + i] = hoehe((i + 0.5) * px, (j + 0.5) * py);
+  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < b; i++, k++) {
+    const l = Math.max(0, i - 1), r = Math.min(b - 1, i + 1), u = Math.max(0, j - 1), o = Math.min(h - 1, j + 1);
+    const gx = (f[j * b + l] - f[j * b + r]) / ((r - l) * px), gy = (f[u * b + i] - f[o * b + i]) / ((o - u) * py), n = 1 / Math.hypot(gx, gy, 1);
+    richtung.set([127.5 + gx * n * 127, 127.5 + gy * n * 127, 127.5 + n * 127, 255], k * 4);
+  }
+  const falten = new THREE.DataTexture(richtung, b, h, THREE.RGBAFormat);
+  falten.minFilter = THREE.LinearMipmapLinearFilter; falten.magFilter = THREE.LinearFilter; falten.generateMipmaps = true; falten.anisotropy = 4; falten.needsUpdate = true;
+  const leinwand = document.createElement('canvas'); leinwand.width = B; leinwand.height = H;
+  const g = leinwand.getContext('2d', { willReadFrequently: true }); male(g, B, H);
+  const bild = g.getImageData(0, 0, B, H), d = bild.data;
+  for (let y = 0, k = 0; y < H; y++) for (let x = 0; x < B; x++, k += 4) {
+    const hell = Math.min(1.16, Math.max(0.62, 1 + f[(h - 1 - (y >> 1)) * b + (x >> 1)] * tiefe));
+    d[k] *= hell; d[k + 1] *= hell; d[k + 2] *= hell;
+  }
+  g.putImageData(bild, 0, 0);
+  const map = new THREE.CanvasTexture(leinwand); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  return { map, normalMap: falten };
+}
+/** Falten, die sternförmig von einem Zugpunkt in den Stoff laufen */
+const zug = (x, y, px, py, laenge, saat) => {
+  const dx = x - px, dy = y - py, d = Math.hypot(dx, dy) || 1e-4; if (d > laenge * 2.4) return 0;
+  const c = dx / d, s = dy / d;
+  return ((rauschen(c * 4.2 + saat, s * 4.2 + d * 0.5) - 0.5) + (rauschen(c * 9 + saat * 2, s * 9 + d) - 0.5) * 0.45) * Math.exp(-((d / laenge) ** 1.3)) * glatt(0, 0.12, d);
+};
+/** Sonne und Wetter haben den Stoff ausgeblichen, unten ist er feucht, schmutzig und voll Reif */
+const altern = (g, B, H, saat) => {
+  for (let i = 0; i < 500; i++) { g.fillStyle = i % 2 ? 'rgba(40,16,4,0.030)' : 'rgba(255,220,185,0.026)'; g.beginPath(); g.ellipse(rauschen(i * 7.3, saat) * B * 1.3 - B * 0.15, rauschen(i * 3.1, saat + 9) * H * 1.3 - H * 0.15, 20 + rauschen(i, 4) * 90, 12 + rauschen(i, 7) * 50, rauschen(i, 2) * 6, 0, 7); g.fill(); }
+  const nass = g.createLinearGradient(0, H, 0, H * 0.45); nass.addColorStop(0, 'rgba(30,14,8,0.26)'); nass.addColorStop(1, 'rgba(30,14,8,0)'); g.fillStyle = nass; g.fillRect(0, 0, B, H);
+};
+const reif = (g, B, H, saat) => {
+  for (let i = 0; i < 9000; i++) {
+    const x = rauschen(i * 1.37, saat + 13) * B * 1.3 - B * 0.15, hoch = 0.05 + 0.20 * rauschen(x * 0.012, saat), y = (i * 0.61803 % 1) ** 1.6;
+    g.fillStyle = `rgba(222,232,240,${(1 - y) * 0.22 * rauschen(x * 0.03, y * 5 + saat)})`; g.beginPath(); g.ellipse(x, H * (1.01 - y * hoch - 0.02), 1.5 + rauschen(i, 6) * 5, 0.6 + rauschen(i, 9) * 1.4, 0, 0, 7); g.fill();
   }
 };
-const grundstoff = (g, B, H, oben, unten) => {
-  const verlauf = g.createLinearGradient(0, 0, 0, H); verlauf.addColorStop(0, oben); verlauf.addColorStop(1, unten);
-  g.fillStyle = verlauf; g.fillRect(0, 0, B, H);
-  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${i % 2 ? '70,25,0' : '255,215,170'},0.045)`; g.beginPath(); g.ellipse(rauschen(i * 7.3, 1) * B * 1.2 - B * 0.1, rauschen(i * 3.1, 9) * H * 1.2 - H * 0.1, 6 + rauschen(i, 4) * 30, 4 + rauschen(i, 7) * 14, rauschen(i, 2) * 6, 0, 7); g.fill(); } // ausgeblichen und fleckig
-  for (let x = 0; x < B; x += 9) strich(g, [[x, 0], [x, H]], 'rgba(60,20,0,0.09)', 1);   // Gitterfäden
-  for (let y = 0; y < H; y += 9) strich(g, [[0, y], [B, y]], 'rgba(255,220,170,0.08)', 1);
-};
+const verlauf = (g, B, H) => { const f = g.createLinearGradient(0, 0, 0, H); f.addColorStop(0, FARBE.oben); f.addColorStop(1, FARBE.unten); g.fillStyle = f; g.fillRect(0, 0, B, H); };
 
-const dachBild = () => leinwand(1024, 640, (g, B, H) => {
-  const y = (u) => (1 - u) * H;
-  grundstoff(g, B, H, '#d9771f', '#ad5216');
-  for (const [x, yy, r, saat] of [[B * 0.25, y(0.52), 0, 3], [B * 0.75, y(0.52), 0, 11]]) for (let k = 0; k < 4; k++) zug(g, x, yy, r + k * Math.PI / 2 + 0.5, 1.1, 210, saat + k);
-  zug(g, 0, y(0.14), -0.6, 1.0, 320, 21); zug(g, B, y(0.14), -2.5, 1.0, 320, 31); zug(g, 0, 0, 0.6, 0.9, 260, 41); zug(g, B, 0, 2.5, 0.9, 260, 51);
-  for (const x of [B * 0.25, B * 0.5, B * 0.75]) naht(g, [x, 0], [x, y(0.13)]);
-  // Verstärkungen, wo die Leinen ziehen
-  for (const x of [B * 0.25, B * 0.75]) { g.fillStyle = '#7c3411'; g.beginPath(); g.moveTo(x, y(0.62)); g.lineTo(x + 40, y(0.49)); g.lineTo(x - 40, y(0.49)); g.fill(); naht(g, [x - 40, y(0.49)], [x + 40, y(0.49)]); g.fillStyle = '#26282c'; g.fillRect(x - 7, y(0.55), 14, 18); }
-  // Flicken: das Zelt hat schon einiges mitgemacht
-  g.save(); g.translate(B * 0.62, y(0.34)); g.rotate(0.12); g.fillStyle = '#8d5a2c'; g.fillRect(-42, -30, 84, 60); g.strokeStyle = 'rgba(240,220,190,0.8)'; g.lineWidth = 2; g.setLineDash([6, 5]); g.strokeRect(-36, -24, 72, 48); g.restore();
-  g.fillStyle = '#8a3a10'; g.fillRect(0, 0, B, H * 0.045); naht(g, [0, H * 0.052], [B, H * 0.052]);     // verstärkter First
-  g.fillStyle = '#2a2c30'; g.fillRect(0, y(0.13), B, H); naht(g, [0, y(0.13)], [B, y(0.13)]);           // Wanne unten
-  strich(g, [[0, y(0.155)], [B, y(0.155)]], 'rgba(232,234,226,0.85)', 4, [52, 44]);                      // Leuchtstreifen
-  for (let i = 0; i < 260; i++) { g.fillStyle = 'rgba(225,235,245,0.28)'; g.beginPath(); g.arc(rauschen(i, 13) * B, H - rauschen(i * 5, 3) ** 2 * H * 0.2, 1 + rauschen(i, 6) * 3.5, 0, 7); g.fill(); } // Eiskruste
-});
-
-const giebelBild = () => leinwand(768, 640, (g, B, H) => {
-  const p = (t, u) => [(t * (1 - u) * 0.5 + 0.5) * B, (1 - u) * H];
-  grundstoff(g, B, H, '#c96a1c', '#a44d14');
-  zug(g, B / 2, 0, Math.PI / 2, 2.0, 300, 61); zug(g, 0, H, -0.55, 0.9, 260, 71); zug(g, B, H, -2.6, 0.9, 260, 81);
-  naht(g, p(-1, 0), p(0, 1)); naht(g, p(1, 0), p(0, 1)); naht(g, p(-0.55, 0), p(-0.2, 0.55)); naht(g, p(0.55, 0), p(0.2, 0.55));
-  g.fillStyle = '#7c3411';
-  for (const [a, b, c] of [[p(-1, 0), p(-0.72, 0), p(-0.78, 0.22)], [p(1, 0), p(0.72, 0), p(0.78, 0.22)], [p(0, 1), p(-0.22, 0.82), p(0.22, 0.82)]]) { g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.fill(); }
-  g.fillStyle = '#2a2c30'; g.fillRect(0, H * 0.87, B, H); naht(g, [0, H * 0.87], [B, H * 0.87]);
-});
-
+function dachStoff() {
+  const L = LANG * 2, h = SCHRAEG, naehte = [L * 0.25, L * 0.5, L * 0.75];
+  return oberflaeche(1024, 640, [L, h], (x, y) => {
+    let f = (rauschen(x * 3.1, y * 2.3 + 7) - 0.5) * 0.016;                                         // weiche Wellen
+    f += 0.030 * (zug(x, y, L * 0.25, h * 0.52, 0.34, 3) + zug(x, y, L * 0.75, h * 0.52, 0.34, 11));  // Leinen
+    f += 0.030 * (zug(x, y, 0, 0, 0.45, 21) + zug(x, y, L, 0, 0.45, 31) + zug(x, y, 0, h, 0.40, 41) + zug(x, y, L, h, 0.40, 51));
+    for (const n of naehte) f += 0.0016 * glocke(x - n, 0.012) + (rauschen(y * 26, n * 9) - 0.5) * 0.0045 * Math.exp(-Math.abs(x - n) / 0.05); // der Faden zieht den Stoff kraus
+    f += (rauschen(x * 24, 5) - 0.5) * 0.006 * Math.exp(-Math.abs(y - h * 0.13) / 0.06) + (rauschen(x * 21, 8) - 0.5) * 0.006 * Math.exp(-(h - y) / 0.07);
+    return f;
+  }, (g, B, H) => {
+    const y = (u) => (1 - u) * H;
+    verlauf(g, B, H); altern(g, B, H, 1);
+    for (const n of naehte) naht(g, [n / L * B, 0], [n / L * B, y(0.13)]);
+    // Verstärkungen, wo die Leinen ziehen
+    for (const x of [B * 0.25, B * 0.75]) { flaecheFuellen(g, [[x, y(0.60)], [x + 34, y(0.52)], [x, y(0.44)], [x - 34, y(0.52)]], FARBE.verstaerkt); naht(g, [x - 26, y(0.52)], [x + 26, y(0.52)]); }
+    // Flicken: das Zelt hat schon einiges mitgemacht
+    g.save(); g.translate(B * 0.61, y(0.33)); g.rotate(0.09); g.fillStyle = '#94643a'; g.fillRect(-36, -26, 72, 52); g.strokeStyle = 'rgba(40,18,8,0.7)'; g.lineWidth = 1.5; g.setLineDash([5, 4]); g.strokeRect(-32, -22, 64, 44); g.restore();
+    g.fillStyle = FARBE.verstaerkt; g.fillRect(0, 0, B, H * 0.04); naht(g, [0, H * 0.044], [B, H * 0.044]);
+    g.fillStyle = FARBE.wanne; g.fillRect(0, y(0.12), B, H); naht(g, [0, y(0.12)], [B, y(0.12)]);
+    reif(g, B, H, 2);
+  });
+}
+function giebelStoff() {
+  const b = BREIT * 2, h = HOCH;
+  return oberflaeche(768, 512, [b, h], (x, y) => {
+    let f = (rauschen(x * 3.7 + 20, y * 2.6) - 0.5) * 0.014;
+    f += 0.030 * (zug(x, y, 0, 0, 0.42, 61) + zug(x, y, b, 0, 0.42, 71) + zug(x, y, b / 2, h, 0.50, 81));
+    f += (rauschen(x * 6 + y * 9, 3) - 0.5) * 0.010 * glatt(0.9, 0.2, y / h);
+    return f;
+  }, (g, B, H) => {
+    const p = (t, u) => [(t * (1 - u) * 0.5 + 0.5) * B, (1 - u) * H];
+    verlauf(g, B, H); altern(g, B, H, 5);
+    flaecheFuellen(g, [p(-1, 0), p(-0.74, 0), p(-0.86, 0.20)], FARBE.verstaerkt); flaecheFuellen(g, [p(1, 0), p(0.74, 0), p(0.86, 0.20)], FARBE.verstaerkt); flaecheFuellen(g, [p(0, 1), p(-1, 0.86), p(1, 0.86)], FARBE.verstaerkt);
+    naht(g, p(-0.62, 0), p(-0.30, 0.62)); naht(g, p(0.62, 0), p(0.30, 0.62)); naht(g, p(-1, 0.86), p(1, 0.86));
+    g.fillStyle = FARBE.wanne; g.fillRect(0, H * 0.89, B, H); naht(g, [0, H * 0.89], [B, H * 0.89]);
+    reif(g, B, H, 8);
+  });
+}
+/** Einfaches Bild ohne Falten, zum Beispiel für Seil und Asche */
+const bild = (B, H, male) => { const f = document.createElement('canvas'); f.width = B; f.height = H; male(f.getContext('2d'), B, H); const t = new THREE.CanvasTexture(f); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
 /** Das Licht der Lampe drinnen, wie es durch den Stoff scheint */
-const scheinBild = () => leinwand(256, 128, (g) => {
-  g.fillStyle = '#000'; g.fillRect(0, 0, 256, 128);
-  const k = g.createRadialGradient(100, 92, 4, 100, 92, 105); k.addColorStop(0, 'rgba(255,150,60,0.9)'); k.addColorStop(1, 'rgba(255,120,40,0)');
-  g.fillStyle = k; g.fillRect(0, 0, 256, 128);
-  g.fillStyle = '#000'; g.fillRect(0, 111, 256, 20);
+const scheinBild = () => bild(128, 64, (g) => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, 128, 64);
+  const k = g.createRadialGradient(50, 46, 2, 50, 46, 52); k.addColorStop(0, 'rgba(255,150,60,0.9)'); k.addColorStop(1, 'rgba(255,120,40,0)');
+  g.fillStyle = k; g.fillRect(0, 0, 128, 56);
 });
 
-export function erstelleZelt(boden, { drehung, lagerfeuer = true }) {
+export function erstelleZelt(boden, { drehung, lagerfeuer = true }, felsen) {
   const { x, z } = boden.zeltplatz, gruppe = new THREE.Group(), boden0 = boden.hoehe(x, z) - 0.05;
-  gruppe.position.set(x, boden0, z); gruppe.rotation.y = THREE.MathUtils.degToRad(drehung);
+  gruppe.name = 'lager'; gruppe.position.set(x, boden0, z); gruppe.rotation.y = THREE.MathUtils.degToRad(drehung);
   gruppe.updateMatrixWorld();
   const welt = V();
   /** wie hoch der Schnee an dieser Stelle liegt, in Zelt-Maßen */
   const grund = (lx, lz) => { gruppe.localToWorld(welt.set(lx, 0, lz)); return boden.hoehe(welt.x, welt.z) - boden0; };
+  const stelle = (lx, lz, plus = 0) => V(lx, grund(lx, lz) + plus, lz);
 
-  const material = (werte, { staub = 0.12, licht = 0.85, stueck } = {}) => mitAtmosphaere(new THREE.MeshLambertMaterial(werte), { art: 'figur', staub, festesLicht: licht, stueck });
+  const material = (werte, { staub = 0.1, stueck, glanz } = {}) => mitAtmosphaere(glanz ? new THREE.MeshPhongMaterial({ shininess: 45, specular: glanz, ...werte }) : new THREE.MeshLambertMaterial(werte), { art: 'figur', staub, festesLicht: 0.85, stueck });
   // Alles am Zelt wackelt gemeinsam: oben am meisten, am Boden gar nicht. Freier Stoff flattert zusätzlich.
   const wind = {
-    name: 'zeltwind', punktKopf: 'uniform float uZeit, uSturm; attribute float frei;',
+    name: 'zeltwind', saum: 0.10, punktKopf: 'uniform float uZeit, uSturm; attribute float frei;',
     form: `{ float boe = ${WACKELN.toFixed(2)} * (0.35 + uSturm) * (0.75 + 0.25 * sin(uZeit * 0.9) * sin(uZeit * 0.37 + 2.0));
       float hoch = clamp(position.y / ${HOCH.toFixed(2)}, 0.0, 1.2); hoch *= hoch;
       float schwanken = sin(uZeit * 2.3 + position.z * 0.8) * 0.65 + sin(uZeit * 5.1 + position.z * 1.7) * 0.35;
@@ -122,106 +176,141 @@ export function erstelleZelt(boden, { drehung, lagerfeuer = true }) {
       float welle = sin(uZeit * 9.0 + position.z * 5.0 + position.y * 4.0) * 0.6 + sin(uZeit * 15.0 - position.z * 9.0 + position.x * 7.0) * 0.4;
       transformed += normal * welle * frei * boe * 0.032; }`,
   };
-  const tuch = (werte, o = {}) => material(werte, { stueck: wind, ...o });
-  /** Netz ins Zelt setzen. Lage und Drehung werden in die Ecken eingerechnet, damit alles gemeinsam wackeln kann. */
+  const tuch = (werte, o = {}) => material(werte, { stueck: wind, staub: 0.03, ...o });
+
+  // Teile mit gleichem Material werden am Ende zu einem Netz zusammengefasst: das zeichnet sich viel schneller
+  const stapel = new Map();
   const netz = (geo, mat, { ort, dreh, mass, schatten = true } = {}) => {
+    if (geo.attributes.normal.array.constructor !== Float32Array) { const n = geo.attributes.normal; geo.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: n.count }, (_, i) => [n.getX(i), n.getY(i), n.getZ(i)]).flat(), 3)); }
     if (ort || dreh || mass) geo.applyMatrix4(new THREE.Matrix4().compose(ort ?? V(), dreh instanceof THREE.Quaternion ? dreh : new THREE.Quaternion().setFromEuler(new THREE.Euler(...(dreh ?? [0, 0, 0]))), mass ?? V(1, 1, 1)));
-    const m = new THREE.Mesh(geo, mat); m.castShadow = schatten; m.receiveShadow = true; gruppe.add(m); return m;
+    const nr = `${mat.id}-${schatten}`; if (!stapel.has(nr)) stapel.set(nr, { mat, schatten, liste: [] });
+    stapel.get(nr).liste.push(geo);
   };
-  const stab = (a, b, r, mat, schatten = true) => {
+  const fertig = () => {
+    for (const { mat, schatten, liste } of stapel.values()) {
+      const n = liste.reduce((s, g) => s + g.attributes.position.count, 0), aus = { position: [n, 3], normal: [n, 3], uv: [n, 2], frei: [n, 1] }, index = [], geo = new THREE.BufferGeometry();
+      for (const k in aus) {
+        const [, je] = aus[k], feld = new Float32Array(n * je); let ab = 0;
+        for (const g of liste) { const a = g.attributes[k]; if (a) for (let i = 0; i < a.count; i++) for (let c = 0; c < je; c++) feld[(ab + i) * je + c] = a.getComponent(i, c); ab += g.attributes.position.count; }
+        geo.setAttribute(k, new THREE.BufferAttribute(feld, je));
+      }
+      let ab = 0; for (const g of liste) { const c = g.attributes.position.count; if (g.index) for (const i of g.index.array) index.push(i + ab); else for (let i = 0; i < c; i++) index.push(i + ab); ab += c; }
+      geo.setIndex(index);
+      const m = new THREE.Mesh(geo, mat); m.name = 'zelt'; m.castShadow = schatten; m.receiveShadow = true; gruppe.add(m);
+    }
+  };
+  const stab = (a, b, r, mat, schatten = true, r2 = r) => {
     const l = a.distanceTo(b);
-    return netz(new THREE.CylinderGeometry(r, r, l, 7, Math.max(1, Math.round(l * 6))), mat, { ort: a.clone().add(b).multiplyScalar(0.5), dreh: new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()), schatten });
+    netz(new THREE.CylinderGeometry(r2, r, l, 8, Math.max(1, Math.round(l * 6))), mat, { ort: a.clone().add(b).multiplyScalar(0.5), dreh: new THREE.Quaternion().setFromUnitVectors(OBEN, b.clone().sub(a).normalize()), schatten });
   };
-  const bogen = (punkte, r, mat, teile = 24, schatten = true) => netz(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(punkte), teile, r, 6), mat, { schatten });
+  const reihe = (n, f) => Array.from({ length: n }, (_, i) => f(i / (n - 1), i));
 
   // ---------- Stoff ----------
-  const tex = dachBild(), schein = scheinBild();
-  const aussen = tuch({ map: tex, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: schein, emissiveIntensity: 0.22 });
+  const schein = scheinBild(), leuchtet = { emissive: 0xffffff, emissiveMap: schein };
+  const aussen = tuch({ ...dachStoff(), ...leuchtet, emissiveIntensity: 0.12, side: THREE.DoubleSide }), wandMat = tuch({ ...giebelStoff(), ...leuchtet, emissiveIntensity: 0.10, side: THREE.DoubleSide });
+  const borte = tuch({ color: 0x3a2115 }), dunkel = tuch({ color: 0x1f1c1b });
   const flattert = (a, b) => Math.sin(Math.PI * b) * (1 - (2 * a - 1) ** 4);
   for (const s of [-1, 1]) {
     // a läuft so herum, dass die Vorderseite der Dreiecke nach außen zeigt
-    const d = netz(flaeche(48, 28, (a, b) => dach(s, b, s * (1 - 2 * a)), (a, b) => [(s > 0 ? a : 1 - a), b], flattert), aussen);
-    if (s > 0) d.name = 'zelt';
-    bogen(Array.from({ length: 13 }, (_, i) => dach(s, 0.985, i / 6 - 1, 0.006)), 0.012, tuch({ color: 0x5e2a0e }), 30, false);
-    for (const v of [-1, 1]) bogen(Array.from({ length: 9 }, (_, i) => dach(s, i / 8, v, 0.008)), 0.013, tuch({ color: 0x33241c }), 20);
-    // Sturmlappen: liegt unten auf dem Schnee, mit Schnee und Steinen beschwert
-    netz(flaeche(30, 3, (a, b) => { const p = dach(s, 0, s * (2 * a - 1)); p.x += s * b * 0.24; p.y = Math.max(grund(p.x, p.z), 0) * b + 0.035 - 0.03 * b; return p; }), material({ color: 0x2d2f34, side: THREE.DoubleSide }, { staub: 0.7 }), { schatten: false });
+    netz(flaeche(56, 30, (a, b) => dach(s, b, s * (1 - 2 * a)), (a, b) => [(s > 0 ? a : 1 - a), b], flattert), aussen, { schatten: false });
+    for (const v of [-1, 1]) netz(rohr(reihe(9, (i) => dach(s, i, v, 0.003)), 0.0075, 20, 6), borte, { schatten: false });
   }
+  netz(rohr(reihe(13, (i) => V(0, first(i * 2 - 1) + 0.004, (i * 2 - 1) * LANG)), 0.012, 30, 7), borte, { schatten: false });
+  // Den Schatten wirft eine unsichtbare Hülle knapp unter dem Stoff. Sonst wirft der Stoff fleckige Schatten auf sich selbst.
+  const huelle = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) { netz(flaeche(12, 8, (a, b) => dach(s, b * 0.97, (2 * a - 1) * 0.95, -0.05)), huelle); }
+  netz(flaeche(6, 6, (a, b) => giebel((2 * a - 1) * 0.95, b * 0.95, 1, -0.07)), huelle);
 
   // Giebel: hinten zu, vorn mit offenem Eingang
-  const gbild = giebelBild(), wandMat = tuch({ map: gbild, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: schein, emissiveIntensity: 0.18 });
-  const gUv = (t, u) => [t * (1 - u) * 0.5 + 0.5, u];
   const wandFlaeche = (ende, von, bis, M = 16) => netz(flaeche(M, 26,
     (a, b) => { const u = b * 0.999, t = von(u) + (bis(u) - von(u)) * a; return giebel(t, u, ende); },
-    (a, b) => { const u = b * 0.999; return gUv(von(u) + (bis(u) - von(u)) * a, u); },
-    (a, b) => Math.sin(Math.PI * a) * Math.sin(Math.PI * b) * 0.6), wandMat);
+    (a, b) => { const u = b * 0.999, t = von(u) + (bis(u) - von(u)) * a; return [t * (1 - u) * 0.5 + 0.5, u]; },
+    (a, b) => Math.sin(Math.PI * a) * Math.sin(Math.PI * b) * 0.6), wandMat, { schatten: false });
   wandFlaeche(1, () => -1, () => 1, 26);
-  const TUER = 0.80, LINKS = 0.56, RECHTS = 0.16;            // Höhe und halbe Breiten des Eingangs
+  const TUER = 0.80, LINKS = 0.58, RECHTS = 0.20;            // Höhe und halbe Breiten des Eingangs
   const rand = (breit) => (u) => (u < TUER ? breit * (1 - (u / TUER) ** 1.6) : 0);  // als Anteil der Wandbreite
   wandFlaeche(-1, () => -1, (u) => -rand(LINKS)(u));
   wandFlaeche(-1, rand(RECHTS), () => 1);
-  const saum = (breit, s) => Array.from({ length: 14 }, (_, i) => { const u = i / 13 * TUER; return giebel(s * rand(breit)(u), u, -1, 0.012); });
-  const reiss = tuch({ color: 0x8d9096 }), dunkel = tuch({ color: 0x2b2420 });
-  for (const [breit, s] of [[LINKS, -1], [RECHTS, 1]]) { bogen(saum(breit, s), 0.012, dunkel); bogen(saum(breit, s).map((p) => p.add(V(s * 0.022, 0, -0.008))), 0.0045, reiss, 40, false); }
-  // Die offene Klappe ist aufgerollt und mit zwei Riemen festgebunden
-  const klappe = saum(LINKS, -1).slice(0, 13).map((p) => p.add(V(-0.02, 0, -0.045)));
-  bogen(klappe, 0.052, tuch({ color: 0xb3581a }), 30);
-  for (const k of [3, 9]) netz(new THREE.TorusGeometry(0.057, 0.012, 6, 14), dunkel, { ort: klappe[k], dreh: new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), klappe[k + 1].clone().sub(klappe[k - 1]).normalize()) });
+  const saum = (breit, s, mehr = 0.006) => reihe(16, (i) => { const u = i * TUER; return giebel(s * rand(breit)(u), u, -1, mehr); });
+  for (const [breit, s] of [[LINKS, -1], [RECHTS, 1]]) netz(rohr(saum(breit, s), 0.007, 40, 6), borte, { schatten: false });
+  netz(rohr(saum(RECHTS, 1, 0.011).map((p) => p.add(V(-0.008, 0, 0))), 0.003, 40, 5), tuch({ color: 0x85868a }, { glanz: 0x555555 }), { schatten: false });
+  // Die offene Türhälfte ist zur Seite gerafft und festgebunden, darunter fällt der Stoff in Falten
+  const RAFF = 0.36, raffen = (u) => { const auf = u / TUER; return 0.035 + 0.17 * glatt(RAFF, 0, auf) + 0.055 * glocke(auf - 0.72, 0.22); };
+  netz(flaeche(44, 40, (a, b) => {
+    const u = TUER * (0.015 + 0.975 * b), w = raffen(u), p = giebel(-rand(LINKS)(u), u, -1), eng = glocke(b - RAFF, 0.07);
+    const falte = Math.sin(a * Math.PI * 7 + rauschen(b * 5, 3) * 2.2) * (0.021 - 0.010 * eng) * glatt(1.02, 0.8, b);
+    return V(p.x + 0.02 - a * w - 0.05 * eng, p.y, p.z - 0.020 - Math.sin(a * Math.PI) * (0.030 + 0.018 * glatt(0.3, 0, b)) - falte * Math.sin(a * Math.PI) ** 0.5);
+  }, (a, b) => [0.30 + a * 0.10, 0.16 + b * 0.62], (a, b) => 0.7 * glatt(RAFF, 0, b) * a), wandMat);
+  { const u = TUER * RAFF, p = giebel(-rand(LINKS)(u), u, -1); netz(new THREE.TorusGeometry(0.030, 0.007, 6, 18), dunkel, { ort: V(p.x - 0.047, p.y, p.z - 0.036), dreh: [Math.PI / 2 - 0.12, 0.25, 0], mass: V(1.0, 0.95, 1.5), schatten: false }); }
   // Lüftung hinten
-  netz(new THREE.ConeGeometry(0.11, 0.16, 12, 1, true), tuch({ color: 0x7a3210, side: THREE.DoubleSide }), { ort: V(0, HOCH * 0.72, LANG + 0.05), dreh: [Math.PI / 2, 0, 0] });
+  netz(new THREE.CylinderGeometry(0.075, 0.09, 0.16, 14, 1, true), tuch({ color: 0x54290f, side: THREE.DoubleSide }), { ort: V(0, HOCH * 0.70, LANG + 0.05), dreh: [Math.PI / 2 + 0.5, 0, 0] });
 
   // ---------- Gestänge und Leinen ----------
-  const alu = tuch({ color: 0x777e88 }), holz = tuch({ color: 0x6d737c });
-  bogen(Array.from({ length: 9 }, (_, i) => V(0, first(i / 4 - 1) + 0.012, (i / 4 - 1) * (LANG + 0.07))), 0.018, alu, 30);
-  const leine = tuch({ color: 0xd8cf9a }, { staub: 0.05 }), spanner = tuch({ color: 0x1f2124 }), hering = material({ color: 0xb3261a }, { staub: 0.25 });
-  /** Leine vom Zelt zum Hering im Schnee, mit kleinem Spanner */
-  const spanne = (von, lx, lz) => {
-    const u = V(lx, grund(lx, lz) + 0.06, lz), weg = V(u.x - von.x, 0, u.z - von.z).normalize();
-    stab(von, u, 0.0055, leine, false);
-    netz(new THREE.BoxGeometry(0.03, 0.055, 0.016), spanner, { ort: von.clone().lerp(u, 0.72), schatten: false });
-    stab(u.clone().addScaledVector(weg, -0.045).add(V(0, 0.11, 0)), u.clone().addScaledVector(weg, 0.04).add(V(0, -0.14, 0)), 0.015, hering, false);
-    return u;
+  const alu = tuch({ color: 0x6f757c }, { glanz: 0x8a9098 }), leine = tuch({ color: 0xb9ad84 }), hering = material({ color: 0x777c82 }, { glanz: 0x90969c });
+  stab(V(0, first(-1) + 0.012, -LANG - 0.05), V(0, first(1) + 0.012, LANG + 0.05), 0.010, alu);
+  /** Leine zu einem Hering im Schnee. Er kommt nur dorthin, wo der Boden flach genug ist, nie in die Felswand. */
+  const spanne = (von, rx, rz, laenge) => {
+    const l = Math.hypot(rx, rz); rx /= l; rz /= l;
+    let weit = laenge; while (weit > 0.5 && grund(von.x + rx * weit, von.z + rz * weit) > 0.26) weit -= 0.08;
+    if (weit <= 0.5) return;
+    const u = stelle(von.x + rx * weit, von.z + rz * weit, 0.045), zurueck = V(-rx, 0, -rz);
+    netz(rohr(reihe(7, (i) => von.clone().lerp(u, i).add(V(0, -0.03 * Math.sin(Math.PI * i), 0))), 0.0032, 14, 5), leine, { schatten: false });
+    const m = von.clone().lerp(u, 0.74); m.y -= 0.022;
+    netz(new THREE.BoxGeometry(0.012, 0.045, 0.02), dunkel, { ort: m, dreh: [0, Math.atan2(rx, rz), 0], schatten: false });
+    stab(u.clone().addScaledVector(zurueck, 0.05).add(V(0, -0.16, 0)), u.clone().addScaledVector(zurueck, -0.02).add(V(0, 0.035, 0)), 0.0065, hering);
+    netz(new THREE.TorusGeometry(0.010, 0.0035, 5, 12), leine, { ort: u, dreh: [Math.PI / 2, 0, 0], schatten: false });
   };
   for (const e of [-1, 1]) {
-    const spitze = V(0, first(e) + 0.15, e * (LANG + 0.07));
-    stab(V(0, -0.05, e * (LANG + 0.07)), spitze, 0.022, holz);
-    netz(new THREE.SphereGeometry(0.03, 10, 8), spanner, { ort: spitze });
-    const fern = spanne(spitze.clone().add(V(0, -0.05, 0)), 0.02, e * (LANG + 1.25));
-    // Ein kleiner roter Wimpel an der vorderen Leine zeigt, wie es weht
-    if (e < 0) {
-      const a = spitze.clone().lerp(fern, 0.36);
-      netz(flaeche(10, 4, (i, j) => V(a.x + i * 0.26, a.y - 0.02 - j * 0.14 * (1 - i) - i * 0.07, a.z), undefined, (i) => i * 2.6), tuch({ color: 0xc22a1c, side: THREE.DoubleSide }, { staub: 0 }), { schatten: false });
-    }
-    for (const s of [-1, 1]) spanne(dach(s, 0.53, e * 0.5, 0.01), s * (BREIT + 0.95), e * LANG * 0.92);
+    const zs = e * (LANG + 0.045), spitze = V(0, first(e) + 0.085, zs);
+    stab(V(0, -0.05, zs), V(0, first(e) * 0.52, zs), 0.0125, alu); stab(V(0, first(e) * 0.50, zs), spitze, 0.0105, alu);
+    stab(V(0, first(e) * 0.50, zs), V(0, first(e) * 0.545, zs), 0.0155, dunkel);
+    netz(new THREE.SphereGeometry(0.015, 10, 8), dunkel, { ort: spitze });
+    for (const s of [-1, 1]) { spanne(V(0, first(e) + 0.05, zs), s * 0.62, e, 1.35); spanne(dach(s, 0.53, e * 0.5, 0.006), s, e * 0.32, 1.15); }
+    // Knoten, an denen die Leinen festgemacht sind
+    netz(new THREE.TorusGeometry(0.014, 0.0055, 6, 12), leine, { ort: V(0, first(e) + 0.05, zs), dreh: [Math.PI / 2, 0, 0], schatten: false });
+  }
+  // Ein schmales, ausgefranstes Band an der vorderen Stange zeigt, wie es weht (Windrichtung wie im Schnee)
+  {
+    const r = V(0.90, 0, 0.436).applyAxisAngle(OBEN, -gruppe.rotation.y), a = V(0, first(-1) + 0.065, -LANG - 0.045), q = V(-r.z, 0, r.x);
+    netz(flaeche(22, 2, (i, j) => a.clone().addScaledVector(r, i * 0.40).addScaledVector(q, 0.030 * Math.sin(i * 9) * i).add(V(0, -i * i * 0.13 - (j - 0.5) * 0.030 * (1 - 0.35 * i * rauschen(i * 9, j)), 0)), undefined, (i) => i * 1.5), tuch({ color: 0x8e2f22, side: THREE.DoubleSide }), { schatten: false });
   }
 
   // ---------- Drinnen ----------
-  netz(new THREE.PlaneGeometry(BREIT * 1.9, LANG * 1.96), material({ color: 0x3f3a36, emissive: 0x241204 }, { staub: 0 }), { ort: V(0, 0.07, 0), dreh: [-Math.PI / 2, 0, 0], schatten: false });
-  netz(new THREE.BoxGeometry(0.68, 0.035, 1.9), material({ color: 0xc7a13a, emissive: 0x33250a }, { staub: 0 }), { ort: V(-0.28, 0.095, 0.1), schatten: false });
-  const weich = (farbe, leucht = 0.25) => material({ color: farbe, emissive: new THREE.Color(farbe).multiplyScalar(leucht) }, { staub: 0 });
-  const sack = new THREE.CapsuleGeometry(0.23, 1.15, 6, 18), o = sack.attributes.position;  // Schlafsack mit Steppnähten
-  for (let i = 0; i < o.count; i++) { const k = 1 - 0.09 * Math.abs(Math.sin(o.getY(i) * 17)) ** 8 - 0.16 * glatt(0.1, -0.8, o.getY(i)); o.setXYZ(i, o.getX(i) * k, o.getY(i), o.getZ(i) * k * 0.55); }
+  const drin = (color, hell = 0.10, mehr = {}) => material({ color, emissive: new THREE.Color(color).lerp(new THREE.Color(0xff8a3a), 0.25).multiplyScalar(hell), ...mehr }, { staub: 0 });
+  netz(new THREE.PlaneGeometry(BREIT * 1.9, LANG * 1.96), drin(0x35312e), { ort: V(0, 0.07, 0), dreh: [-Math.PI / 2, 0, 0], schatten: false });
+  const matte = flaeche(4, 70, (a, b) => V(-0.62 + a * 0.62, 0.095 + 0.008 * Math.sin(b * 220), 0.98 - b * 1.95));  // Isomatte mit Rillen
+  netz(matte, drin(0x8c7a3c, 0.10, { side: THREE.DoubleSide }), { schatten: false });
+  const sack = new THREE.CapsuleGeometry(0.24, 1.15, 10, 26, 46), o = sack.attributes.position;             // Schlafsack mit Steppkammern
+  for (let i = 0; i < o.count; i++) {
+    const y = o.getY(i), kammer = Math.abs(Math.sin(y * 19)) ** 0.5, k = 0.86 + 0.12 * kammer - 0.16 * glatt(0.1, -0.8, y) + (rauschen(y * 5, o.getX(i) * 9) - 0.5) * 0.07;
+    o.setXYZ(i, o.getX(i) * k, y, o.getZ(i) * k * 0.55);
+  }
   sack.computeVertexNormals();
-  netz(sack, weich(0x8e2f24), { ort: V(-0.28, 0.20, 0.02), dreh: [-Math.PI / 2, 0, 0.05], schatten: false });
-  netz(new THREE.CapsuleGeometry(0.10, 0.30, 4, 12), weich(0xc9c2b0), { ort: V(-0.28, 0.22, 0.86), dreh: [0, 0, Math.PI / 2], mass: V(0.7, 1, 1), schatten: false });
-  netz(new THREE.CapsuleGeometry(0.17, 0.22, 4, 14), weich(0x3b4a3a, 0.2), { ort: V(0.28, 0.20, 0.60), dreh: [1.45, 0, -0.15], mass: V(0.85, 0.85, 0.85), schatten: false });
-  netz(new THREE.CylinderGeometry(0.055, 0.065, 0.07, 12), material({ color: 0x2a2d31 }), { ort: V(0.30, 0.11, -0.45), schatten: false });
-  netz(new THREE.CylinderGeometry(0.042, 0.042, 0.09, 12), new THREE.MeshBasicMaterial({ color: 0xffd28c }), { ort: V(0.30, 0.19, -0.45), schatten: false });
-  netz(new THREE.ConeGeometry(0.065, 0.05, 12), material({ color: 0x2a2d31 }), { ort: V(0.30, 0.26, -0.45), schatten: false });
+  netz(sack, drin(0x34444c, 0.05), { ort: V(-0.30, 0.20, 0.02), dreh: [-Math.PI / 2, 0, 0.05], schatten: false });
+  netz(new THREE.CapsuleGeometry(0.10, 0.26, 6, 14), drin(0x8d877a), { ort: V(-0.30, 0.22, 0.84), dreh: [0, 0, Math.PI / 2], mass: V(0.7, 1, 1), schatten: false });
+  netz(new THREE.CylinderGeometry(0.045, 0.055, 0.06, 14), dunkel, { ort: V(0.26, 0.10, -0.35), schatten: false });
+  netz(new THREE.CylinderGeometry(0.032, 0.032, 0.075, 14), new THREE.MeshBasicMaterial({ color: 0xffc880 }), { ort: V(0.26, 0.165, -0.35), schatten: false });
+  netz(new THREE.ConeGeometry(0.052, 0.04, 14), dunkel, { ort: V(0.26, 0.222, -0.35), schatten: false });
 
   // ---------- Schnee ----------
-  const schnee = material({ color: 0xc4d6e4, emissive: 0x0a1016, side: THREE.DoubleSide }, { staub: 0, stueck: wind });
-  // Auf der Wetterseite und entlang des Firsts hat sich Schnee festgesetzt
-  for (const [s, tief] of [[1, 0.27], [-1, 0.10]]) {
-    const kante = (v) => 1 - tief * (0.45 + 0.9 * rauschen(v * 4.3 + s, 2.2)) - 0.07 * rauschen(v * 13, 5.1 + s);
-    netz(flaeche(48, 10, (a, b) => { const v = s * (1 - 2 * a) * 0.99, u = kante(v) + (1 - kante(v)) * b; return dach(s, u, v, 0.006 + glatt(0, 0.5, b) * (0.02 + 0.06 * rauschen(v * 7, b * 3 + s) + 0.025 * rauschen(v * 23, b * 9))); }), schnee);
+  const KORN = /* glsl */`{ vec4 g1 = texture2D(uRauschen, vStelle.zy * 0.8 + 0.2), g2 = texture2D(uRauschen, vStelle.zy * 2.9);
+    normal = normalize(normal + (viewMatrix * vec4((g1.r - 0.5) * 0.45 + (g2.r - 0.5) * 0.55, 0.0, (g1.g - 0.5) * 0.45 + (g2.g - 0.5) * 0.55, 0.0)).xyz);
+    diffuseColor.rgb *= 0.86 + 0.24 * g2.a; }`;
+  const schnee = material({ color: 0xb9cddc, side: THREE.DoubleSide }, { staub: 0, stueck: { ...wind, name: 'zeltschnee', punktKopf: `${wind.punktKopf} varying vec3 vStelle;`, punkt: 'vStelle = position;', kopf: 'varying vec3 vStelle;', oberflaeche: KORN } });
+  // Auf dem Dach ist eine Schneeplatte liegen geblieben: dicke, runde Abbruchkante, auf der Wetterseite weiter unten
+  for (const [s, von, breit] of [[1, 0.90, 0.62], [-1, 0.97, 0.22]]) {
+    const kante = (v) => Math.min(0.985, von - breit * glatt(0.30, 0.85, rauschen(v * 1.7 + 4 + s, 2.2)) - 0.07 * rauschen(v * 6.5, 5.1 + s) - 0.03 * rauschen(v * 21, 1.4 + s));
+    netz(flaeche(150, 14, (a, b) => {
+      const v = s * (1 - 2 * a) * 0.995, k = kante(v), q = b ** 1.8, lippe = Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, q * (1 - k) / 0.05)) ** 2)), ende = glatt(1, 0.96, Math.abs(v));
+      return dach(s, k + (1 - k) * q, v, 0.002 + lippe * (0.35 + 0.65 * ende) * (0.026 + 0.030 * rauschen(v * 4, q * 3 + s) + 0.010 * rauschen(v * 15, q * 9)));
+    }), schnee, { schatten: false });
   }
   // Schneewehe rundherum: am Eingang flach, hinten und auf der Wetterseite hoch
   const R = 20, U = 120, ort = [], index = [], licht = [];
   for (let j = 0; j <= R; j++) for (let i = 0; i <= U; i++) {
     const w = (i / U) * Math.PI * 2, q = j / R, c = Math.cos(w), s = Math.sin(w), k = (c ** 4 + s ** 4) ** 0.25;
     const hinten = 0.5 + 0.5 * s, wetter = Math.max(0, c), tuer = 1 - glatt(0.55, 0.95, -s);
-    const weit = 0.19 + q * (0.35 + 0.65 * hinten + 0.4 * wetter + 0.35 * rauschen(w * 3.1, 8.8));
+    const weit = 0.10 + q * (0.45 + 0.65 * hinten + 0.4 * wetter + 0.35 * rauschen(w * 3.1, 8.8));
     const px = (c / k) * (BREIT + weit), pz = (s / k) * (LANG + weit);
     const berg = (0.04 + 0.18 * hinten * hinten + 0.09 * wetter * wetter + 0.08 * rauschen(w * 5, 1.4)) * tuer * Math.sin(Math.PI * Math.min(1, q * 0.8 + 0.2)) + (rauschen(px * 6, pz * 6) - 0.5) * 0.035;
     ort.push(px, Math.min(grund(px, pz), 0.14 + 0.1 * (1 - q)) + berg * (1 - q ** 3) - 0.01 - 0.06 * q, pz);
@@ -232,53 +321,107 @@ export function erstelleZelt(boden, { drehung, lagerfeuer = true }) {
   }
   const wehe = new THREE.BufferGeometry();
   wehe.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); wehe.setIndex(index); wehe.computeVertexNormals();
-  // Gleiche Oberfläche wie der Hang: dafür braucht sie dessen Angaben zu Sonne und offenem Himmel
   wehe.setAttribute('licht', new THREE.Float32BufferAttribute(licht, 2));
-  netz(wehe, mitAtmosphaere(new THREE.MeshLambertMaterial(), { art: 'hang', licht: true }), { schatten: false });
+  const weheNetz = new THREE.Mesh(wehe, mitAtmosphaere(new THREE.MeshLambertMaterial(), { art: 'hang', licht: true })); weheNetz.receiveShadow = true; gruppe.add(weheNetz);
 
-  // ---------- Ausrüstung neben dem Eingang ----------
-  const stelle = (lx, lz, plus = 0) => V(lx, grund(lx, lz) + plus, lz);
-  const metall = material({ color: 0x9aa3ad }, { staub: 0.3 }), griff = material({ color: 0x232528 }, { staub: 0.35 });
-  // Eispickel im Schnee
-  stab(stelle(1.22, -1.30, -0.12), stelle(1.25, -1.27, 0.56), 0.017, metall);
-  netz(new THREE.BoxGeometry(0.30, 0.035, 0.03), griff, { ort: stelle(1.25, -1.27, 0.57), dreh: [0, 0.3, -0.08] });
-  // Alukiste
-  const k = stelle(-1.18, -1.50, 0.12);
-  netz(new THREE.BoxGeometry(0.50, 0.28, 0.34), material({ color: 0x59636f }, { staub: 0.55 }), { ort: k, dreh: [0, 0.5, 0] });
-  netz(new THREE.BoxGeometry(0.53, 0.05, 0.37), metall, { ort: k.clone().add(V(0, 0.16, 0)), dreh: [0, 0.5, 0] });
-  for (const s of [-1, 1]) netz(new THREE.BoxGeometry(0.05, 0.09, 0.02), griff, { ort: k.clone().add(V(s * 0.13 - 0.085, 0.10, -0.15 + s * 0.07)), dreh: [0, 0.5, 0] });
-  // Aufgeschossenes Seil
-  for (let i = 0; i < 6; i++) netz(new THREE.TorusGeometry(0.19 - i * 0.008, 0.017, 6, 30), material({ color: i % 2 ? 0x2f6f8f : 0x3c86a8 }, { staub: 0.3 }),
-    { ort: stelle(-1.45 + (rauschen(i, 3) - 0.5) * 0.06, -0.85 + (rauschen(i, 9) - 0.5) * 0.06, 0.03 + i * 0.022), dreh: [Math.PI / 2 + (rauschen(i, 5) - 0.5) * 0.25, 0, 0], schatten: false });
+  // ---------- Packtasche ----------
+  {
+    const TL = 0.74, TR = 0.165, lage = { ort: stelle(-1.12, -1.55, 0.115), dreh: [0, 0.62, 0.02] };
+    const umfang = (b) => (1 - Math.abs(2 * b - 1) ** 7) ** 0.42;                       // rundliche Enden
+    const punkt = (a, b, mehr = 0) => {
+      const w = -a * Math.PI * 2 - Math.PI / 2, l = 2 * b - 1, r = umfang(b) * (TR + 0.014 * (rauschen(b * 7, Math.cos(w) * 2 + 5) - 0.5) - 0.010 * (glocke(l - 0.42, 0.05) + glocke(l + 0.42, 0.05))) + mehr;
+      const y = Math.sin(w) * r; return V(l * TL / 2 * (1 + mehr), Math.max(y, -0.105) * 0.92 - 0.02 * glocke(l, 0.3) * glatt(0, 0.1, y), Math.cos(w) * r * 1.10);
+    };
+    const nylon = material({ ...oberflaeche(512, 512, [TL, TR * 6.3], (px, py) => {
+      const l = px / TL * 2 - 1; let f = (rauschen(px * 11, py * 8) - 0.5) * 0.014;
+      for (const m of [-0.42, 0.42]) f += (rauschen(py * 22, m * 5) - 0.5) * 0.012 * Math.exp(-Math.abs(l - m) / 0.16);
+      return f + (rauschen(px * 26, py * 3) - 0.5) * 0.007 * Math.exp(-Math.abs(py / (TR * 6.3) - 0.5) / 0.06);
+    }, (g, B, H) => {
+      g.fillStyle = '#36424a'; g.fillRect(0, 0, B, H); altern(g, B, H, 21);
+      for (const e of [0, B * 0.90]) { g.fillStyle = 'rgba(18,20,23,0.75)'; g.fillRect(e, 0, B * 0.10, H); }
+      g.fillStyle = '#17181a'; g.fillRect(0, H * 0.485, B, H * 0.03); strich(g, [[B * 0.08, H * 0.5], [B * 0.92, H * 0.5]], '#75797d', 4, [2.5, 2.5]);   // Reißverschluss oben
+      for (const m of [0.29, 0.71]) { g.fillStyle = '#15171a'; g.fillRect(B * m - 11, 0, 22, H); strich(g, [[B * m - 8, 0], [B * m - 8, H]], 'rgba(190,195,200,0.35)', 1, [4, 3]); strich(g, [[B * m + 8, 0], [B * m + 8, H]], 'rgba(190,195,200,0.35)', 1, [4, 3]); }
+    }, 22), side: THREE.DoubleSide }, { staub: 0.75 });
+    netz(flaeche(40, 44, (a, b) => punkt(a, b), (a, b) => [b, a]), nylon, lage);
+    const gurt = material({ color: 0x16181b }, { staub: 0.35 });
+    for (const [m, kipp] of [[-0.42, 0.07], [0.42, -0.05]]) {                          // zwei Tragegriffe, umgefallen
+      const kipppunkt = (i) => { const p = punkt(0.5 + 0.10, 0.5 + m * 0.5 * (1 - 2 * i), 0.004); return p.add(V(0, 0.055 * Math.sin(Math.PI * i), 0.075 * Math.sin(Math.PI * i) + kipp * 0.2)); };
+      if (m < 0) netz(rohr(reihe(11, kipppunkt), 0.0075, 30, 6), gurt, lage);
+      else netz(rohr(reihe(11, (i) => { const p = punkt(0.5 - 0.10, 0.5 + m * 0.5 * (1 - 2 * i), 0.004); return p.add(V(0, 0.075 * Math.sin(Math.PI * i), -0.045 * Math.sin(Math.PI * i))); }), 0.0075, 30, 6), gurt, lage);
+    }
+  }
+
+  // ---------- Seil: aufgeschossen, liegt halb im Schnee ----------
+  {
+    const seil = material({ map: bild(32, 64, (g, B, H) => { g.fillStyle = '#4d6a78'; g.fillRect(0, 0, B, H); for (let k = -2; k < 4; k++) { strich(g, [[-4, k * 32], [B + 4, k * 32 + 40]], '#2c3f49', 5); strich(g, [[-4, k * 32 + 14], [B + 4, k * 32 + 54]], k % 2 ? '#a9693c' : '#6f8b98', 4); } }) }, { staub: 0.55 });
+    const mitte = stelle(1.12, -1.72), dreh = 0.5, runden = 9, punkte = [];
+    for (let i = 0; i <= runden * 16; i++) {
+      const w = i / 16 * Math.PI * 2, n = i / 16, r = 0.150 + 0.045 * rauschen(n * 1.7, 3) + 0.010 * Math.sin(w * 2 + n), lx = Math.cos(w) * r * 1.35 + (rauschen(n, 8) - 0.5) * 0.035, lz = Math.sin(w) * r * 0.85 + (rauschen(n, 14) - 0.5) * 0.035;
+      const px = mitte.x + lx * Math.cos(dreh) - lz * Math.sin(dreh), pz = mitte.z + lx * Math.sin(dreh) + lz * Math.cos(dreh);
+      punkte.push(stelle(px, pz, 0.006 + n * 0.0065 + 0.008 * rauschen(w * 1.3, n)));
+    }
+    const ende = punkte[punkte.length - 1]; for (let i = 1; i <= 6; i++) punkte.push(stelle(ende.x + i * 0.055, ende.z - 0.03 * i + 0.03 * Math.sin(i * 1.6), i < 3 ? 0.045 - i * 0.012 : 0.008));
+    const g = rohr(punkte, 0.0075, 620, 6), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.999), uv.setXY(i, uv.getY(i), uv.getX(i) * 170);
+    netz(g, seil, { schatten: false });
+  }
+
+  // ---------- Eispickel: steckt mit dem Schaft im Schnee ----------
+  {
+    const lage = { ort: stelle(0.92, -1.42, -0.10), dreh: [0.07, 2.35, 0.10] }, stahl = material({ color: 0x8d949c }, { staub: 0.12, glanz: 0xaab2ba }), schaft = material({ color: 0x33383d }, { staub: 0.1, glanz: 0x4a5056 }), gummi = material({ color: 0x141517 }, { staub: 0.2 });
+    netz(rohr(reihe(8, (i) => V(0.022 * glatt(0.55, 1, i), i * 0.60, 0)), 0.0115, 24, 10), schaft, { ...lage, mass: V(1.25, 1, 0.85) });
+    netz(rohr([V(0, 0.10, 0), V(0, 0.18, 0), V(0, 0.27, 0)], (i) => 0.0145 + 0.0012 * Math.sin(i * 60), 40, 10), gummi, { ...lage, mass: V(1.25, 1, 0.85) });
+    // Kopf: gebogene Haue mit Zähnen vorn, Schaufel hinten
+    const kopf = new THREE.Shape(), bogenOben = (i) => [0.012 + i * 0.165, 0.628 - 0.058 * i ** 1.8], bogenUnten = (i) => [0.012 + i * 0.160, 0.603 - 0.052 * i ** 1.6];
+    kopf.moveTo(-0.030, 0.627); for (const i of [0, 0.2, 0.4, 0.6, 0.8, 1]) kopf.lineTo(...bogenOben(i));
+    kopf.lineTo(0.172, 0.556);
+    for (let i = 9; i >= 1; i--) { const [px, py] = bogenUnten(i / 10); kopf.lineTo(px + 0.004, py + (i > 3 ? 0.005 : 0)); kopf.lineTo(px, py - (i > 3 ? 0.003 : 0)); }
+    kopf.lineTo(0.034, 0.588); kopf.lineTo(0.004, 0.586); kopf.lineTo(-0.030, 0.606); kopf.lineTo(-0.030, 0.627);
+    netz(new THREE.ExtrudeGeometry(kopf, { depth: 0.005, bevelEnabled: true, bevelSize: 0.0018, bevelThickness: 0.0022, bevelSegments: 2 }).translate(0, 0, -0.0025), stahl, lage);
+    netz(flaeche(8, 8, (a, b) => V(-0.028 - b * 0.085, 0.617 - 0.030 * b * b + 0.005 * (2 * a - 1) ** 2 * b, (a - 0.5) * (0.012 + 0.052 * glatt(0, 0.7, b)))), material({ color: 0x8d949c, side: THREE.DoubleSide }, { staub: 0.3, glanz: 0xaab2ba }), lage);
+    netz(rohr(reihe(12, (i) => V(0.018 + 0.030 * Math.sin(Math.PI * i) + 0.02 * i, 0.59 - 0.27 * Math.sin(Math.PI * i) ** 0.8, 0.016 + 0.05 * Math.sin(Math.PI * i))), 0.0042, 34, 5), material({ color: 0x7c2c20 }, { staub: 0.15 }), lage);   // Handschlaufe
+  }
 
   // ---------- Erloschenes Lagerfeuer ----------
   if (lagerfeuer) {
-    const FX = -0.78, FZ = -2.30, f = stelle(FX, FZ);
-    // Asche und verrußter, angetauter Schnee
-    netz(flaeche(32, 6, (a, b) => { const w = -a * Math.PI * 2, r = b * 0.50 * (1 + 0.18 * rauschen(a * 9, 3)); const px = FX + Math.cos(w) * r, pz = FZ + Math.sin(w) * r; return V(px, grund(px, pz) + 0.022 + 0.025 * (1 - b) * rauschen(px * 17, pz * 17), pz); }),
-      material({ map: leinwand(128, 128, (g) => {
-        for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x += 2) { const q = y / 128, hell = 26 + rauschen(x * 0.3, y * 0.3) * 55 + (rauschen(x * 0.9, y * 0.11) > 0.72 ? 70 : 0) + glatt(0.55, 1, q) * 110; g.fillStyle = `rgb(${hell * 0.98},${hell},${hell * 1.05})`; g.fillRect(x, 127 - y, 2, 1); }
-      }) }, { staub: 0 }), { schatten: false });
-    const stein = new THREE.DodecahedronGeometry(1, 1), so = stein.attributes.position;
-    for (let i = 0; i < so.count; i++) { const g = 0.75 + 0.5 * rauschen(so.getX(i) * 3 + so.getY(i) * 5, so.getZ(i) * 4); so.setXYZ(i, so.getX(i) * g, so.getY(i) * g, so.getZ(i) * g); }
-    stein.computeVertexNormals();
-    const fels = material({ color: 0x47433f, flatShading: true }, { staub: 0.55 });
-    for (let i = 0; i < 11; i++) {
-      const w = (i + 0.4 * rauschen(i, 7)) / 11 * Math.PI * 2, px = FX + Math.cos(w) * 0.38, pz = FZ + Math.sin(w) * 0.38, r = 0.055 + 0.035 * rauschen(i * 3, 1);
-      netz(stein.clone(), fels, { ort: V(px, grund(px, pz) + r * 0.45, pz), dreh: [i, i * 2.1, 0], mass: V(r * 1.15, r * 0.8, r) });
+    const FX = -0.12, FZ = -2.22, f = stelle(FX, FZ);
+    // Ruß und Asche: in der Mitte grau, außen schwarz, am Rand läuft es im Schnee aus
+    const asche = bild(256, 256, (g, B, H) => {
+      const p = g.createImageData(B, H);
+      for (let y = 0, k = 0; y < H; y++) for (let px = 0; px < B; px++, k += 4) {
+        const dx = px / B * 2 - 1, dy = y / H * 2 - 1, d = Math.hypot(dx, dy) + (rauschen(px * 0.035, y * 0.035) - 0.5) * 0.45, korn = rauschen(px * 0.45, y * 0.45), flock = rauschen(px * 0.11, y * 0.11 + 9);
+        const hell = 22 + 85 * glatt(0.52, 0.12, d) * flock + 40 * korn * flock + (korn > 0.83 ? 45 : 0);
+        p.data.set([hell * 1.02, hell, hell * 0.98, 255 * glatt(0.88, 0.50, d + (korn - 0.5) * 0.22)], k);
+      }
+      g.putImageData(p, 0, 0);
+    });
+    netz(flaeche(18, 18, (a, b) => { const px = FX + (a - 0.5) * 1.15, pz = FZ - (b - 0.5) * 1.15; return V(px, grund(px, pz) + 0.012 + 0.02 * glocke(Math.hypot(a - 0.5, b - 0.5), 0.2) * rauschen(a * 19, b * 19), pz); }), material({ map: asche, transparent: true, depthWrite: false, side: THREE.DoubleSide }, { staub: 0 }), { schatten: false });
+    // Steine: kleine Felsformen aus der Landschaft, vom Feuer verrußt
+    const kleine = felsen.formen.slice(7), ton = felsen.blaetter[kleine[0].blatt].ton;
+    const stein = material({ color: 0xffffff }, { staub: 0.32, stueck: { name: 'feuerstein', saum: 0.05, uniforms: { uSteinTon: { value: ton } }, punktKopf: 'varying vec2 vBildOrt; varying vec3 vStelle;', punkt: 'vBildOrt = uv; vStelle = position;', kopf: 'uniform sampler2D uSteinTon; varying vec2 vBildOrt; varying vec3 vStelle;',
+      oberflaeche: /* glsl */`{ vec4 t = texture2D(uSteinTon, vBildOrt); float russ = smoothstep(0.47, 0.30, distance(vStelle.xz, vec2(${FX.toFixed(2)}, ${FZ.toFixed(2)})));
+        diffuseColor.rgb = mix(vec3(0.07, 0.066, 0.063), vec3(0.34, 0.32, 0.30), t.r) * (0.35 + 0.65 * t.g) * mix(1.0, 0.30, russ); }` } });
+    for (let i = 0; i < 12; i++) {
+      const w = (i + 0.5 * rauschen(i * 1.7, 7)) / 12 * Math.PI * 2, r = 0.072 + 0.045 * rauschen(i * 3.3, 1), weit = 0.40 + 0.05 * (rauschen(i * 2.1, 4) - 0.5), p = stelle(FX + Math.cos(w) * weit, FZ + Math.sin(w) * weit, r * 0.10);
+      const geo = kleine[i % kleine.length].geo.clone(), e = geo.attributes.position; for (let n = 0; n < e.count; n++) e.setY(n, Math.max(e.getY(n), -0.8));
+      netz(geo, stein, { ort: p, dreh: [rauschen(i, 3) * 0.8, i * 2.1, rauschen(i, 5) * 0.8], mass: V(r * 1.15, r * 0.85, r) });
     }
-    // Verkohlte Äste, kreuz und quer zusammengefallen
-    const kohle = material({ color: 0x17120f }, { staub: 0.2 }), bruch = material({ color: 0x7b7570 }, { staub: 0.2 });
-    for (let i = 0; i < 6; i++) {
-      const w = i * 1.13 + 0.4, l = 0.24 + 0.12 * rauschen(i, 11);
-      const a = f.clone().add(V(Math.cos(w) * l, 0.05, Math.sin(w) * l)), b = f.clone().add(V(-Math.cos(w) * 0.05, 0.07 + i % 3 * 0.035, -Math.sin(w) * 0.05));
-      stab(a, b, 0.030 - (i % 3) * 0.004, kohle);
-      netz(new THREE.CylinderGeometry(0.027 - (i % 3) * 0.004, 0.027 - (i % 3) * 0.004, 0.008, 8), bruch, { ort: a, dreh: new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), a.clone().sub(b).normalize()), schatten: false });
+    // Verkohlte Äste: krumm, nach innen dünner und schwarz, außen noch Rinde
+    const rinde = material({ ...oberflaeche(256, 128, [0.5, 0.18], (px, py) => (Math.abs(rauschen(px * 9 + rauschen(py * 30, 2), py * 70) - 0.5) - 0.2) * 0.010 + (rauschen(px * 60, py * 40) - 0.5) * 0.002, (g, B, H) => {
+      const l = g.createLinearGradient(0, 0, B, 0); l.addColorStop(0, '#5a4636'); l.addColorStop(0.30, '#3a2c23'); l.addColorStop(0.45, '#161312'); l.addColorStop(1, '#0e0d0d'); g.fillStyle = l; g.fillRect(0, 0, B, H);
+      for (let i = 0; i < 420; i++) { const q = rauschen(i * 3.7, 2); g.fillStyle = `rgba(165,162,158,${(q > 0.42 ? 0.32 : 0.05) * rauschen(i, 8)})`; g.fillRect(q * B * 1.2 - B * 0.1, rauschen(i * 1.9, 5) * H * 1.2 - H * 0.1, 2 + rauschen(i, 3) * 7, 1 + rauschen(i, 4) * 2.5); }  // Aschehaut in den Rissen
+    }, 34) }, { staub: 0.30 });
+    for (let i = 0; i < 8; i++) {
+      const w = i * 0.83 + 0.5 * rauschen(i, 21), l = 0.20 + 0.13 * rauschen(i * 2.7, 11), dick = 0.013 + 0.013 * rauschen(i * 1.3, 17), lagig = (i % 4) * 0.022, quer = V(-Math.sin(w), 0, Math.cos(w)), innen = -0.06 - 0.07 * rauschen(i, 9);
+      const p = reihe(6, (q) => { const m = l + (innen - l) * q; return stelle(FX + Math.cos(w) * m, FZ + Math.sin(w) * m, 0.020 + dick + (0.015 + lagig) * glatt(0, 0.9, q)).addScaledVector(quer, (rauschen(q * 3, i * 5) - 0.5) * 0.07); });
+      netz(rohr(p, (q, rund) => dick * (1 - 0.45 * q) * (0.85 + 0.35 * rauschen(q * 7 + i, rund * 3)) * (q > 0.99 || q < 0.01 ? 0.45 : 1), 22, 9), rinde);
     }
+    const kohle = material({ color: 0x100f0f, flatShading: true }, { staub: 0.15 });
+    for (let i = 0; i < 22; i++) { const w = rauschen(i * 3.1, 31) * 12, r = 0.27 * rauschen(i * 1.7, 37), g = 0.008 + 0.014 * rauschen(i, 41); netz(new THREE.IcosahedronGeometry(1, 0), kohle, { ort: stelle(FX + Math.cos(w) * r, FZ + Math.sin(w) * r, 0.022 + g * 0.4), dreh: [i, i * 2, i * 3], mass: V(g * 1.5, g * 0.8, g), schatten: false }); }
     gruppe.localToWorld(welt.set(FX, 0, FZ));
     boden.hindernisse.push({ x: welt.x, z: welt.z, r: 0.5 });
   }
 
+  fertig();
   boden.hindernisse.push({ x, z, r: 1.4 });
   return gruppe;
 }

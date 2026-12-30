@@ -5,6 +5,7 @@
 //  Danach wie immer: node werkzeuge/app-bauen.mjs
 // ============================================================
 export const NEUIGKEITEN = [
+  { version: '1.20', text: 'Lager feiner ausgearbeitet' },
   { version: '1.19', text: 'Kessel entfernt' },
   { version: '1.18', text: 'Neues Zelt, Lagerfeuer' },
   { version: '1.17', text: 'Neuer Todesklang, wählbar' },

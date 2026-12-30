@@ -1,8 +1,8 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = '6925b4f';
-const INFO = { nummer: '1.19', neues: 'Kessel entfernt' };
+const VERSION = '6ed4b10';
+const INFO = { nummer: '1.20', neues: 'Lager feiner ausgearbeitet' };
 const DATEIEN = {
   'einstellungen.js': '7d9b20b59e33',
   'figur/auge.webp': '163ea68c0d21',
@@ -85,7 +85,7 @@ const DATEIEN = {
   'lib/three.core.js': '613e370f7663',
   'lib/three.module.js': '104f56145899',
   'manifest.json': '7f25fa2550cb',
-  'neuigkeiten.js': '03c75fec423a',
+  'neuigkeiten.js': '61a93c470780',
   'src/anzeige/betrachter.js': '266ff299b4bf',
   'src/anzeige/leistung.js': '806a4f1666ef',
   'src/anzeige/menue.js': 'cfd3d2fcdcdb',
@@ -107,15 +107,15 @@ const DATEIEN = {
   'src/weg.js': '9c2c3197f1cd',
   'src/welt/atmosphaere.js': '8336a4ddaa12',
   'src/welt/eis.js': 'fac33d449c7b',
-  'src/welt/gelaende.js': 'a2855cd3b384',
+  'src/welt/gelaende.js': '03b2591695f8',
   'src/welt/kulisse.js': 'a7f0af6b6206',
   'src/welt/oberflaeche.js': '7ad38367827a',
   'src/welt/rauschen.js': '6faf5c320c6a',
   'src/welt/spuren.js': 'b9bebe08d002',
   'src/welt/wetter.js': 'f2fc12d2251b',
-  'src/welt/zelt.js': 'c16e811a22d3',
+  'src/welt/zelt.js': '8ed3bceb0bbd',
   'texte.js': 'adf9b55c102e',
-  'src/version.js': 'f33d2dd4359c',
+  'src/version.js': '6533d59a2384',
 };
 /* LISTE-ENDE */
 
