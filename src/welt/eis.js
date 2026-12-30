@@ -43,7 +43,7 @@ export function eisForm({ punkte, grund, art = 'bruch', zelle = [4, 5], hoch = 3
     weg += l;
   }
   const nz = zeilen.length, nq = Math.max(6, Math.ceil(Math.max(...punkte.map((p) => p[2])) * 2 / raster)) + 1;
-  const ort = new Float32Array(nz * nq * 3), licht = new Float32Array(nz * nq * 2), index = [], z1 = {}, z2 = {};
+  const ort = new Float32Array(nz * nq * 3), uv = new Float32Array(nz * nq * 2), licht = new Float32Array(nz * nq * 2), index = [], z1 = {}, z2 = {};
   zeilen.forEach((r, j) => {
     const a = zeilen[Math.max(0, j - 2)], b = zeilen[Math.min(nz - 1, j + 2)], l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
     const tx = (b.x - a.x) / l, ty = (b.y - a.y) / l, tz = (b.z - a.z) / l;
@@ -81,6 +81,7 @@ export function eisForm({ punkte, grund, art = 'bruch', zelle = [4, 5], hoch = 3
       h = mische(-0.6 * r.dicke - 0.4 * hoch, h, ende);
       const g = grund(x, z), y = mische(r.y, g, 0.45 + 0.4 * e), k = j * nq + i;
       ort[k * 3] = x + nx * h; ort[k * 3 + 1] = y + ny * h; ort[k * 3 + 2] = z + nzz * h;
+      uv[k * 2] = q / 4.2 + saat * 0.13; uv[k * 2 + 1] = r.s / 7.5; // für die Zapfen-Oberfläche der Wasserfälle
       licht[k * 2 + 1] = 1 - 0.80 * Math.max(0, Math.min(1, spalt));
       if (i < nq - 1 && j < nz - 1) index.push(k, k + 1, k + nq, k + 1, k + nq + 1, k + nq);
     }
@@ -96,7 +97,7 @@ export function eisForm({ punkte, grund, art = 'bruch', zelle = [4, 5], hoch = 3
   if (sonne) weichzeichnen(licht, nq, nz, T);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(ort, 3));
-  geo.setAttribute('licht', new THREE.BufferAttribute(licht, 2));
+  geo.setAttribute('licht', new THREE.BufferAttribute(licht, 2)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(index); geo.computeVertexNormals();
   geo.userData = { nz, nq, zeilen };
   // Zeigen die Flächen nach unten? Dann andersherum aufziehen.
@@ -122,70 +123,56 @@ function weichzeichnen(licht, nq, nz, T) {
   for (let k = 0; k < neu.length; k++) licht[k * 2] = neu[k];
 }
 
-export const eisMaterial = (mass, nebelMax = 1, koernung = 0.6) =>
-  mitAtmosphaere(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { art: 'eis', licht: true, mass, fels: -1, nebelMax, koernung });
+/** art: 'eis' (Eisstrom), 'eisfall' (Wasserfall und Zapfen), 'eisblock' (dazu blatt = Bilder der Blöcke) */
+export const eisMaterial = (art, mass, nebelMax = 1, blatt = null) =>
+  mitAtmosphaere(new THREE.MeshLambertMaterial({ side: art === 'eisblock' ? THREE.FrontSide : THREE.DoubleSide }), { art, licht: art !== 'eisblock', mass, nebelMax, blatt });
 
 /** Alles Eis direkt am Weg, so wie es in level/level1.js steht */
-export function erstelleEis(boden, liste) {
-  const gruppe = new THREE.Group(), material = eisMaterial(0.13), zapfen = [];
+export function erstelleEis(boden, weg, liste, bloecke) {
+  const gruppe = new THREE.Group(), strom = eisMaterial('eis', 0.16), fall = eisMaterial('eisfall', 0.16), zapfen = [];
   const grund = (x, z) => boden.hoehe(x, z), sonne = (x, y, z) => boden.sonneAn(x, y, z);
+  const weit = (x, z) => { let d = 1e9; for (let s = weg.start; s <= weg.ende; s += 3) { const p = weg.bei(s, stelle); d = Math.min(d, Math.hypot(p.x - x, p.z - z)); } return d; }, stelle = {};
   liste.forEach((e, i) => {
-    const netz = new THREE.Mesh(eisForm({ ...e, grund, sonne, saat: i * 37 }), material);
+    const netz = new THREE.Mesh(eisForm({ ...e, grund, sonne, saat: i * 37 }), e.art === 'fall' ? fall : strom);
     netz.name = 'eis'; netz.receiveShadow = true;
     gruppe.add(netz);
     if (e.block) {
-      const bruch = new THREE.Mesh(bruchForm(netz.geometry, { ...e, sonne, saat: i * 37 + 5 }), material);
-      bruch.name = 'eisbruch'; bruch.receiveShadow = true; gruppe.add(bruch);
-      if (e.zapfen) zapfen.push(...zapfenStellen(bruch.geometry.userData.lippen, e.zapfen));
+      const bruch = eisBloecke(netz.geometry, { ...e, bloecke, sonne, weit, saat: i * 37 + 5, mass: 0.16, name: 'eisbruch' });
+      gruppe.add(bruch);
+      if (e.zapfen) zapfen.push(...zapfenStellen(bruch.userData.lippen, e.zapfen));
     }
   });
-  if (zapfen.length) gruppe.add(eiszapfen(zapfen, material));
+  if (zapfen.length) gruppe.add(eiszapfen(zapfen, fall));
   return gruppe;
 }
 
-/**
- * Ein Eisblock mit glatten Bruchflächen: ein Quader, von dem mit geraden Schnitten Ecken und Kanten fehlen.
- * Liefert die Flächen als Listen von Eckpunkten. z(k) = Zufallszahl 0..1
- */
-function blockFlaechen(z) {
-  const V = (x, y, w) => new THREE.Vector3(x, y, w), e = [V(-1, -1, -1), V(1, -1, -1), V(1, 1, -1), V(-1, 1, -1), V(-1, -1, 1), V(1, -1, 1), V(1, 1, 1), V(-1, 1, 1)];
-  let flaechen = [[4, 5, 6, 7], [1, 0, 3, 2], [0, 4, 7, 3], [5, 1, 2, 6], [7, 6, 2, 3], [0, 1, 5, 4]].map((f) => f.map((i) => e[i]));
-  const schnitt = (n, d) => {
-    n.normalize();
-    const neu = [], rand = [];
-    for (const f of flaechen) {
-      const p = [];
-      f.forEach((A, i) => {
-        const B = f[(i + 1) % f.length], da = A.dot(n) - d, db = B.dot(n) - d;
-        if (da <= 0) p.push(A);
-        if (da * db < 0) { const S = A.clone().lerp(B, da / (da - db)); p.push(S); rand.push(S); }
-      });
-      if (p.length > 2) neu.push(p);
+/** Überhängende Kanten einer Blockform: dort wachsen Eiszapfen. Liefert [{ a, b, n }] (n = Richtung nach außen) */
+function lippenVon(geo) {
+  if (geo.userData.lippen) return geo.userData.lippen;
+  const o = geo.attributes.position, ix = geo.index.array, kanten = new Map(), P = (i) => new THREE.Vector3().fromBufferAttribute(o, i), aus = [];
+  const name = (v) => `${Math.round(v.x * 500)},${Math.round(v.y * 500)},${Math.round(v.z * 500)}`;
+  for (let k = 0; k < ix.length; k += 3) {
+    const e = [P(ix[k]), P(ix[k + 1]), P(ix[k + 2])], n = e[1].clone().sub(e[0]).cross(e[2].clone().sub(e[0])).normalize();
+    for (let i = 0; i < 3; i++) {
+      const a = e[i], b = e[(i + 1) % 3], s = [name(a), name(b)].sort().join('|'), alt = kanten.get(s);
+      if (!alt) { kanten.set(s, n); continue; }
+      const [oben, unten] = alt.y > n.y ? [alt, n] : [n, alt];
+      if (unten.y < -0.30 && oben.y > unten.y + 0.35 && oben.y < 0.5 && Math.abs(a.y - b.y) < 0.8 * Math.hypot(a.x - b.x, a.z - b.z) && a.y > -0.6) aus.push({ a, b, n: oben });
     }
-    if (rand.length > 2) { // die neue Schnittfläche, Ecken im Kreis sortiert
-      const m = rand.reduce((s, p) => s.add(p), V(0, 0, 0)).divideScalar(rand.length), a = (Math.abs(n.y) < 0.9 ? V(0, 1, 0) : V(1, 0, 0)).cross(n).normalize(), b = n.clone().cross(a);
-      const w = (p) => Math.atan2((p.x - m.x) * b.x + (p.y - m.y) * b.y + (p.z - m.z) * b.z, (p.x - m.x) * a.x + (p.y - m.y) * a.y + (p.z - m.z) * a.z);
-      rand.sort((p, q) => w(p) - w(q));
-      neu.push(rand.filter((p, i) => p.distanceToSquared(rand[(i + 1) % rand.length]) > 1e-8));
-    }
-    flaechen = neu.filter((f) => f.length > 2);
-  };
-  const m = (k, von, bis) => von + (bis - von) * z(k);
-  for (let i = 0; i < 4; i++) if (z(i) > 0.25) { const w = i * 1.571 + m(i + 4, 0.35, 1.22); schnitt(V(Math.cos(w), m(i + 8, -0.25, 0.30), Math.sin(w)), m(i + 12, 0.80, 1.25)); } // senkrechte Kanten
-  for (let i = 0; i < 2; i++) { const w = m(i + 16, 0, 6.28); schnitt(V(Math.cos(w), m(i + 18, 0.7, 2.6), Math.sin(w)), m(i + 20, 0.62, 1.0)); }                             // oben schräg
-  schnitt(V(m(22, -0.3, 0.3), m(23, -0.55, 0.15), 1), m(24, 0.78, 1.0));                                                                                                        // Front
-  schnitt(V(m(25, -0.4, 0.4), -1, m(26, 0.7, 1.5)), m(27, 0.75, 1.05));                                                                                                         // vorn unten abgebrochen
-  return flaechen;
+  }
+  return (geo.userData.lippen = aus);
 }
 
 /**
  * Gletscherbruch: Eisblöcke in allen Größen, die schräg aus dem Eisstrom ragen.
  *   block = [kleinste, größte] Breite in Metern,  dicht = wie viele Blöcke (1 = dicht an dicht)
  *   ab = ab welchem Teil der Strecke es bricht (0 = von ganz oben an, 0.5 = ab der Mitte)
+ *   weit = (x, z) => Abstand zum Weg: Blöcke, die von dort groß aussehen, bekommen die feine Form (kostet mehr Dreiecke)
  */
-export function bruchForm(eis, { block: [BK, BG], dicht = 1, ab = 0, sonne = null, saat = 0, raster = 0.6 }) {
-  const { zeilen, nq } = eis.userData, ort = [], licht = [], lippen = [], da = [], ende = zeilen[zeilen.length - 1].s;
-  const mass = new THREE.Vector3(), mitte = new THREE.Vector3(), m = new THREE.Matrix4(), dreh = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
+export function eisBloecke(eis, { bloecke: { formen, blaetter }, block: [BK, BG], dicht = 1, ab = 0, weit = () => 1e9, sonne = null, saat = 0, raster = 0.6, mass, nebelMax = 1, name }) {
+  const { zeilen, nq } = eis.userData, da = [], lippen = [], ende = zeilen[zeilen.length - 1].s;
+  const sorten = [0, 1].map((b) => formen.filter((f) => f.blatt === b)), stellen = new Map(formen.map((f) => [f, []]));
+  const mitte = new THREE.Vector3(), dreh = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
   let flaeche = 0; for (const r of zeilen) flaeche += r.halb * 2 * raster;
   const versuche = Math.round(flaeche / (BK * BG) * 5 * dicht), alt = eis.attributes.licht;
   for (let k = 0; k < versuche; k++) {
@@ -203,22 +190,14 @@ export function bruchForm(eis, { block: [BK, BG], dicht = 1, ab = 0, sonne = nul
     const h = r.dicke * (1 - Math.abs(u) ** 3) + g * mische(0.05, 0.45, z(42)) * steil, no = Math.sqrt(1 - gef * gef);
     const hoehe = g * mische(1.15, 1.75, z(43)) * mische(0.7, 1, steil);
     mitte.set(r.x + r.rx * q + dx * gef * h, r.y + no * h + hoehe * 0.10, r.z + r.rz * q + dz * gef * h);
-    e.set((z(44) - 0.25) * 0.42 * steil, Math.atan2(dx, dz) + (z(45) - 0.5) * 1.5, (z(46) - 0.5) * 0.44); dreh.setFromEuler(e);
-    m.compose(mitte, dreh, mass.set(g * mische(0.85, 1.25, z(47)), hoehe, g * mische(0.8, 1.15, z(48))));
+    e.set((z(44) - 0.35) * 0.36 * steil, Math.atan2(dx, dz) + (k * 2.4) % 6.283, (z(46) - 0.5) * 0.36); dreh.setFromEuler(e);
+    const wahl = sorten[g / weit(mitte.x, mitte.z) > 0.070 ? 0 : 1], form = wahl[(k * 7 + Math.floor(z(47) * 9)) % wahl.length], breit = g / 0.68;
+    const m = new THREE.Matrix4().compose(mitte, dreh, new THREE.Vector3(breit * mische(0.88, 1.22, z(48)), hoehe, breit * mische(0.88, 1.22, z(49))));
     const so = sonne ? sonne(mitte.x, mitte.y + hoehe * 1.05, mitte.z) : 1, su = sonne ? sonne(mitte.x + dx * g * 1.4, mitte.y, mitte.z + dz * g * 1.4) : 1;
-    const eigen = 0.86 + 0.22 * z(49);
-    let kante = null;
-    for (const f of blockFlaechen(z)) {
-      const p = f.map((P) => P.clone().applyMatrix4(m)), c = p.reduce((a, P) => a.add(P), new THREE.Vector3()).divideScalar(p.length);
-      const punkt = (P) => {
-        ort.push(P.x, P.y, P.z); const t = (P.y - mitte.y) / hoehe;
-        licht.push(mische(su, so, weich(-0.7, 0.8, t)), Math.min(1, mische(0.22, 1, weich(-1.0, 0.75, t)) * eigen));
-      };
-      p.forEach((P, i) => { punkt(c); punkt(P); punkt(p[(i + 1) % p.length]); });
-      // Vordere Oberkante für Eiszapfen merken
-      p.forEach((A, i) => { const B = p[(i + 1) % p.length], vorn = ((A.x + B.x) / 2 - mitte.x) * dx + ((A.z + B.z) / 2 - mitte.z) * dz, y = (A.y + B.y) / 2 - mitte.y; if (vorn > g * 0.55 && y > -hoehe * 0.75 && y < hoehe * 0.4 && Math.abs(A.y - B.y) < g * 0.4 && (!kante || y < kante.y)) kante = { a: A, b: B, y, sonne: su, nr: k }; });
+    stellen.get(form).push({ m, licht: [so, su, 0.86 + 0.24 * z(51), z(52)] });
+    if (sonne && z(50) > 0.45 && g > 0.8) for (const [i, { a, b, n }] of lippenVon(form.geo).entries()) {
+      const v = n.clone().transformDirection(m); if (v.x * dx + v.z * dz > 0.2) lippen.push({ a: a.clone().applyMatrix4(m), b: b.clone().applyMatrix4(m), sonne: su, nr: k * 31 + i });
     }
-    if (kante && z(50) > 0.35) lippen.push(kante);
     // Rund um den Block liegt das Eis im Schatten
     const R = g * 2.0;
     for (let jj = Math.max(0, Math.floor((s - R) / raster)); jj <= Math.min(zeilen.length - 1, (s + R) / raster); jj++) for (let i = 0; i < nq; i++) {
@@ -226,37 +205,46 @@ export function bruchForm(eis, { block: [BK, BG], dicht = 1, ab = 0, sonne = nul
       if (d < 2) alt.setY(jj * nq + i, alt.getY(jj * nq + i) * mische(0.42, 1, weich(0.7, 2.0, d)));
     }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3));
-  geo.setAttribute('licht', new THREE.Float32BufferAttribute(licht, 2));
-  geo.computeVertexNormals();
-  geo.userData = { lippen };
-  return geo;
+  const gruppe = new THREE.Group(), stoffe = blaetter.map((b) => eisMaterial('eisblock', mass, nebelMax, b));
+  for (const [form, liste] of stellen) {
+    if (!liste.length) continue;
+    const geo = form.geo.clone(), netz = new THREE.InstancedMesh(geo, stoffe[form.blatt], liste.length);
+    geo.setAttribute('eisLicht', new THREE.InstancedBufferAttribute(Float32Array.from(liste.flatMap((l) => l.licht)), 4));
+    liste.forEach((l, i) => netz.setMatrixAt(i, l.m)); netz.computeBoundingSphere();
+    netz.name = name; netz.receiveShadow = !!sonne; gruppe.add(netz);
+  }
+  gruppe.userData = { lippen };
+  return gruppe;
 }
 
 /** Eiszapfen an überhängenden Kanten der Eisblöcke */
 function zapfenStellen(lippen, dichte) {
   const aus = [];
   for (const { a, b, sonne, nr } of lippen) {
-    const n = Math.round(a.distanceTo(b) * dichte);
+    const l = a.distanceTo(b) * dichte * weich(0.2, 0.8, rauschen(nr * 0.31, 7.7)), n = Math.floor(l + rauschen(nr * 1.7, 4.4));
     for (let k = 0; k < n; k++) {
       const z = (c) => rauschen(nr * 3.7 + k * 5.9, c * 3.1 + k * 0.4), t = (k + z(1)) / n;
-      aus.push({ x: mische(a.x, b.x, t), y: mische(a.y, b.y, t) + 0.04, z: mische(a.z, b.z, t), lang: 0.25 + z(2) ** 2 * 1.6 * Math.sin(Math.min(1, t * 1.3) * Math.PI), sonne });
+      aus.push({ x: mische(a.x, b.x, t), y: mische(a.y, b.y, t) + 0.05, z: mische(a.z, b.z, t), lang: 0.12 + z(2) ** 2.5 * 1.7, dreh: z(3) * 6.3, sonne });
     }
   }
   return aus;
 }
 function eiszapfen(stellen, material) {
-  const ort = [], norm = [], licht = [], index = [], S = 5;
-  for (const { x, y, z, lang, sonne } of stellen) {
-    const r = 0.03 + lang * 0.05, a = ort.length / 3;
-    for (let i = 0; i <= S; i++) { const w = i / S * 6.283; ort.push(x + Math.cos(w) * r, y, z + Math.sin(w) * r); norm.push(Math.cos(w), 0.1, Math.sin(w)); licht.push(sonne, 0.75); }
-    ort.push(x, y - lang, z); norm.push(0, -0.3, 1); licht.push(sonne, 0.9);
-    for (let i = 0; i < S; i++) index.push(a + i, a + i + 1, a + S + 1);
+  // Drei Ringe: oben breit, mit kleinen Wulsten, unten spitz
+  const ort = [], norm = [], licht = [], uv = [], index = [], S = 5, RINGE = [[0, 1.25], [0.18, 0.78], [0.60, 0.48]];
+  for (const { x, y, z, lang, dreh, sonne } of stellen) {
+    const r = 0.022 + lang * 0.042, a = ort.length / 3;
+    RINGE.forEach(([t, dick], j) => { for (let i = 0; i <= S; i++) {
+      const w = dreh + i / S * 6.2832, c = Math.cos(w), s = Math.sin(w), d = r * dick * (1 + 0.14 * Math.sin(i / S * 12.566 + j * 2 + dreh));
+      ort.push(x + c * d + Math.sin(dreh * 3 + j) * r * 0.12, y - lang * t, z + s * d); norm.push(c, 0.05, s); licht.push(sonne, 0.7 + 0.3 * t); uv.push(i / S * 0.25 + dreh, (y - lang * t) / 7.5);
+    } });
+    ort.push(x, y - lang, z); norm.push(0, -0.3, 1); licht.push(sonne, 1); uv.push(dreh, (y - lang) / 7.5);
+    const N = S + 1; for (let j = 0; j < RINGE.length - 1; j++) for (let i = 0; i < S; i++) { const p = a + j * N + i; index.push(p, p + 1, p + N, p + 1, p + N + 1, p + N); }
+    const u = a + (RINGE.length - 1) * N; for (let i = 0; i < S; i++) index.push(u + i, u + i + 1, a + RINGE.length * N);
   }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setAttribute('licht', new THREE.Float32BufferAttribute(licht, 2)); geo.setIndex(index);
-  const netz = new THREE.Mesh(geo, material); netz.name = 'eiszapfen';
+  const netz = new THREE.Mesh(geo, material); netz.name = 'eiszapfen'; netz.receiveShadow = true;
   return netz;
 }

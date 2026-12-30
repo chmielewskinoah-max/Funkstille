@@ -2,23 +2,33 @@
 // Nichts davon ist begehbar. Jedes Teil ist eine eigene Funktion und lässt sich einzeln austauschen.
 import * as THREE from '../../lib/three.module.js';
 import { mitAtmosphaere, LUFT, U, WOLKEN_HOEHE } from './atmosphaere.js';
-import { eisForm, bruchForm, eisMaterial } from './eis.js';
-import { rauschen, schichten, kanten, weich, mische } from './rauschen.js';
+import { eisForm, eisBloecke, eisMaterial } from './eis.js';
+import { weich } from './rauschen.js';
 
-export function erstelleKulisse() {
+/** berge = [Gipfel, Gegenhang, Kettenberg A, Kettenberg B], eis = Eisblöcke; alles aus oberflaeche.js, die Formen entstehen mit werkzeuge/landschaft/ */
+export function erstelleKulisse({ berge, eis }) {
   const k = new THREE.Group();
   // Der große Gipfel – das Ziel am Horizont
-  const gipfel = new THREE.Mesh(bergForm({ saat: 3, drehung: 0.5, felder: 170 }), bergMaterial(0.011, 0.76));
-  bergAuf(gipfel, -250, -960, 600, 800); gipfel.name = 'gipfel';
-  k.add(gipfel, bergketten(), gegenhang(), gletscher(), wolkenmeer());
+  const gipfel = bergNetz('gipfel', berge[0], bergMaterial(0.016, 0.68));
+  bergAuf(gipfel, berge[0], ...GIPFEL);
+  // Der Berghang auf der anderen Talseite, in der Mitte ein Gletscher (die Punkte stehen schon an ihrem Ort)
+  const gegenhang = bergNetz('gegenhang', berge[1], bergMaterial(0.040, 0.62));
+  k.add(gipfel, gegenhang, bergketten(berge.slice(2)), gletscher(eis), wolkenmeer());
+  k.updateMatrixWorld(true); k.add(schneefahnen(k));
   k.traverse((o) => { if (o.isMesh) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   return k;
 }
 
-const FUSS = WOLKEN_HOEHE - 60;
-const bergMaterial = (mass, nebelMax) => mitAtmosphaere(new THREE.MeshLambertMaterial(), { art: 'schnee', mass, fels: 0.72, nebelMax, koernung: 0.9 });
-function bergAuf(o, x, z, hoehe, radius, dreh = 0) {
-  o.position.set(x, FUSS, z); o.rotation.y = dreh; o.scale.set(radius, hoehe - FUSS, radius);
+const GIPFEL = [-250, -960, 600, 800, 0]; // x, z, Höhe, Radius, Drehung
+const FUSS = WOLKEN_HOEHE - 60, RADIUS = 800; // RADIUS: so groß sind die Berge in der Datei
+const bergMaterial = (mass, nebelMax) => mitAtmosphaere(new THREE.MeshLambertMaterial(), { art: 'berg', mass, nebelMax });
+function bergAuf(o, berg, x, z, hoehe, radius, dreh = 0) {
+  o.position.set(x, FUSS, z); o.rotation.y = dreh; o.scale.set(radius / RADIUS, (hoehe - FUSS) / berg.hoehe, radius / RADIUS);
+}
+function bergNetz(name, berg, material, anzahl = 0) {
+  const netz = anzahl ? new THREE.InstancedMesh(berg.fein, material, anzahl) : new THREE.Mesh(berg.fein, material);
+  netz.name = name; netz.userData = { fein: berg.fein, grob: berg.grob, hoehe: berg.hoehe }; // für die Grafikstufen
+  return netz;
 }
 
 /** Bergketten rund um das Tal, die aus dem Dunst ragen: [x, z, Höhe, Radius] */
@@ -27,88 +37,22 @@ const KETTEN = [
   [760, -330, 60, 380], [1150, -520, 150, 560], [560, 40, 5, 300], [930, 210, 90, 460], [330, 330, -20, 240],
   [620, 520, 70, 420], [180, 820, 90, 460], [-330, 760, 170, 520], [1500, -1700, 330, 800], [560, -1900, 330, 760],
 ];
-function bergketten() {
-  const g = new THREE.Group(), hilfe = new THREE.Object3D(), material = bergMaterial(0.017, 0.84);
-  for (let art = 0; art < 3; art++) {
-    const liste = KETTEN.filter((_, i) => i % 3 === art);
-    const netz = new THREE.InstancedMesh(bergForm({ saat: 11 + art * 13, drehung: art, felder: 62 }), material, liste.length);
-    liste.forEach(([x, z, h, r], i) => { bergAuf(hilfe, x, z, h, r, i * 1.9 + art); hilfe.updateMatrix(); netz.setMatrixAt(i, hilfe.matrix); });
-    netz.computeBoundingSphere(); netz.name = 'bergketten';
-    g.add(netz);
-  }
+function bergketten(arten) {
+  const g = new THREE.Group(), hilfe = new THREE.Object3D(), material = bergMaterial(0.022, 0.82);
+  arten.forEach((berg, art) => {
+    const liste = KETTEN.filter((_, i) => i % arten.length === art), netz = bergNetz('bergketten', berg, material, liste.length);
+    liste.forEach(([x, z, h, r], i) => { bergAuf(hilfe, berg, x, z, h, r, i * 1.9 + art); hilfe.updateMatrix(); netz.setMatrixAt(i, hilfe.matrix); });
+    netz.computeBoundingSphere(); g.add(netz);
+  });
   return g;
 }
 
-function gitter(nx, ny, f) {
-  const ort = new Float32Array((nx + 1) * (ny + 1) * 3), index = [], v = [0, 0, 0];
-  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
-    f(i / nx, j / ny, v);
-    ort.set(v, (j * (nx + 1) + i) * 3);
-  }
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
-    index.push(a, c, b, b, c, d);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(ort, 3));
-  geo.setIndex(index);
-  geo.computeVertexNormals();
-  geo.userData.gitter = { nx, ny }; // für die Grafikstufen (gerade Anzahl an Feldern)
-  return geo;
-}
-
-/** Ein Berg mit Radius 1 und Höhe 1, wird passend vergrößert */
-function bergForm({ saat, drehung, felder }) {
-  // Pyramide mit unregelmäßigen Kanten; die Kanten werden zu Graten
-  const seiten = [], N = 5, f = 3.2;
-  for (let i = 0; i < N; i++) {
-    const w = drehung + (i + (rauschen(saat, i * 3.7) - 0.5) * 0.7) / N * Math.PI * 2;
-    seiten.push([Math.cos(w), Math.sin(w), 0.82 + 0.4 * rauschen(saat + 9, i * 5.3)]);
-  }
-  return gitter(felder, felder, (u, v, o) => {
-    const px = (u * 2 - 1) * 1.15, pz = (v * 2 - 1) * 1.15;
-    const wx = (schichten(px * f + saat, pz * f, 3) - 0.5) * 0.40, wz = (schichten(px * f + 40, pz * f + saat, 3) - 0.5) * 0.40;
-    let d = 0;
-    for (const [a, b, c] of seiten) d = Math.max(d, ((px + wx) * a + (pz + wz) * b) * c);
-    d = Math.min(1.4, d);
-    const h = Math.max(0, 1 - d) ** 1.22;
-    const rau = (kanten(px * f * 1.6 + saat, pz * f * 1.6, 6) - 0.45) * 0.34 * weich(0, 0.35, d) * (0.35 + h);
-    o[0] = px; o[1] = h + rau * 0.8 - weich(0.9, 1.3, d) * 0.1; o[2] = pz;
-  });
-}
-
-/**
- * Der Berghang auf der anderen Talseite: schräge Felsrippen, dazwischen Schneerinnen,
- * und in der Mitte ein Gletscher, der zerbrochen ins Tal hinunterfließt.
- */
-const RINNE = (x) => -62 - (x - 215) * 0.42 + 34 * Math.sin(x * 0.019 + 0.6); // Mitte des Gletschers (z) an der Stelle x
+// Verlauf des Gletschers gegenüber. Steht auch in werkzeuge/landschaft/hang.mjs, dort wird die Rinne dafür freigehalten.
+const RINNE = (x) => -62 - (x - 215) * 0.42 + 34 * Math.sin(x * 0.019 + 0.6); // Mitte (z) an der Stelle x
 const rinnenBreite = (x) => 34 + (x - 200) * 0.10;
-function hangHoehe(x, z) {
-  // Verbogenes Muster: so laufen die Rippen in verschiedene Richtungen
-  const wx = x + (schichten(x * 0.007 + 3, z * 0.007, 3) - 0.5) * 130, wz = z + (schichten(x * 0.007 + 40, z * 0.007 + 9, 3) - 0.5) * 130;
-  const d = wx - 196 - 46 * rauschen(z * 0.009 + 2, 4.5) - 16 * rauschen(z * 0.031, 8.5);
-  const auf = weich(-20, 90, d);
-  let h = -112 + 205 * (1 - Math.exp(-Math.max(0, d) / 175)) + 44 * (rauschen(z * 0.006 + 11, 2.5) - 0.4) * auf;
-  h += (kanten((wz + wx * 0.75) * 0.0105, (wx - wz * 0.3) * 0.0065 + 5, 4) - 0.40) * 105 * auf;       // große, schräge Rippen
-  h += (kanten((wx - wz * 0.6) * 0.026 + 8, (wz + wx * 0.2) * 0.022, 2) - 0.42) * 24 * auf;             // kleinere quer dazu
-  const bank = 17, t = h / bank + schichten(x * 0.013, z * 0.013 + 60, 2) * 2.4, r = t - Math.floor(t);
-  h += (weich(0.4, 1, r) - r) * bank * 0.62 * auf;                                                      // Absätze mit Schnee
-  // Rinne für den Gletscher
-  const w = Math.abs(z - RINNE(x)) / rinnenBreite(x);
-  return mische(h, Math.min(h, -78 + (x - 200) * 0.36), weich(1.45, 0.85, w));
-}
-function gegenhang() {
-  const geo = gitter(120, 190, (u, v, o) => {
-    const x = 165 + 40 * u + 420 * u ** 1.5, z = 290 - v * 760;
-    o[0] = x; o[2] = z; o[1] = hangHoehe(x, z) - 240 * weich(0.86, 1, Math.abs(v * 2 - 1)) - 160 * weich(0.88, 1, u);
-  });
-  const netz = new THREE.Mesh(geo, bergMaterial(0.030, 0.66)); netz.name = 'gegenhang';
-  return netz;
-}
-
-function gletscher() {
+function gletscher(bloecke) {
   const gruppe = new THREE.Group();
-  const dazu = (form, mass) => { const eis = eisForm(form), material = eisMaterial(mass, 0.66); for (const g of [eis, bruchForm(eis, form)]) { const m = new THREE.Mesh(g, material); m.name = 'gletscher'; gruppe.add(m); } };
+  const dazu = (form, mass) => { const eis = eisForm(form), m = new THREE.Mesh(eis, eisMaterial('eis', mass, 0.66)); m.name = 'gletscher'; gruppe.add(m, eisBloecke(eis, { ...form, bloecke, mass, nebelMax: 0.66, name: 'gletscher' })); };
   // 1. In der Rinne gegenüber: fließt schräg herunter und bricht über dem Tal ab
   const p = []; for (const x of [560, 480, 400, 330, 275, 232, 210, 200]) p.push([x, RINNE(x), rinnenBreite(x) * (x < 240 ? 1.12 : 1), 9]);
   dazu({ punkte: p, grund: (x, z) => -78 + (x - 200) * 0.36 - 34 * weich(222, 200, x), zelle: [13, 34], hoch: 9, raster: 3.6, block: [6, 26], dicht: 1.1, ab: 0.34 }, 0.030);
@@ -117,6 +61,59 @@ function gletscher() {
   const y = (x, z) => { let s = 0, w = 0; for (const [a, b, , c] of linie) { const g = 1 / ((x - a) ** 2 + (z - b) ** 2 + 400) ** 1.5; s += c * g; w += g; } return s / w; };
   dazu({ punkte: linie.map(([x, z, b]) => [x, z, b, 12]), grund: y, zelle: [19, 60], hoch: 11, raster: 5.6, block: [11, 40], dicht: 0.9, ab: 0.2, saat: 70 }, 0.022);
   return gruppe;
+}
+
+/** Schneefahnen: der Sturm reißt an den höchsten Graten Schnee los */
+function schneefahnen(kulisse) {
+  const stellen = [], v = new THREE.Vector3(), m = new THREE.Matrix4();
+  // Je Berg die höchsten Punkte suchen, die weit genug auseinander liegen
+  const suche = (geo, matrix, anzahl, abstand, lang) => {
+    const o = geo.attributes.position, liste = [];
+    for (let i = 0; i < o.count; i++) { v.fromBufferAttribute(o, i).applyMatrix4(matrix); liste.push([v.x, v.y, v.z]); }
+    liste.sort((a, b) => b[1] - a[1]);
+    const da = []; for (const p of liste) { if (da.length === anzahl) break; if (da.every((q) => Math.hypot(p[0] - q[0], p[2] - q[2]) > abstand)) da.push(p); }
+    da.forEach((p, i) => stellen.push([...p, lang * (1 - 0.09 * i)]));
+  };
+  kulisse.traverse((o) => {
+    if (o.name === 'gipfel') suche(o.userData.grob, o.matrixWorld, 7, 46, 230);
+    else if (o.name === 'gegenhang') suche(o.userData.grob, o.matrixWorld, 6, 60, 190);
+    else if (o.name === 'bergketten') for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); const breit = Math.hypot(m.elements[0], m.elements[2]) * RADIUS; if (m.elements[13] + m.elements[5] * o.userData.hoehe > 70) suche(o.userData.grob, m, 3, breit * 0.10, breit * 0.36); }
+  });
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
+  geo.setAttribute('ort', new THREE.InstancedBufferAttribute(Float32Array.from(stellen.flat()), 4)); geo.instanceCount = stellen.length;
+  const netz = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: U,
+    vertexShader: /* glsl */`
+      attribute vec4 ort;
+      uniform vec2 uWindRichtung;
+      varying vec2 vE; varying vec3 vOrt; varying float vS;
+      void main() {
+        float l = ort.w; vE = position.xy; vS = fract(ort.x * 0.137 + ort.z * 0.071);
+        vOrt = ort.xyz + vec3(uWindRichtung.x, 0.0, uWindRichtung.y) * position.x * l;
+        vOrt.y += position.y * l * 0.20 + position.x * l * 0.06 - l * 0.015;
+        gl_Position = projectionMatrix * viewMatrix * vec4(vOrt, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vE; varying vec3 vOrt; varying float vS;
+      ${LUFT}
+      void main() {
+        float x = vE.x, y = vE.y - (texture2D(uRauschen, vec2(x * 0.5 - uZeit * 0.10, vS)).a - 0.5) * 0.55 * x;
+        float breit = 0.09 + 0.60 * pow(x, 0.7);
+        float form = exp(-y * y / (breit * breit)) * smoothstep(0.0, 0.05, x) * pow(1.0 - x, 1.5);
+        float a = texture2D(uRauschen, vec2(x * 0.55 - uZeit * 0.16, y * 0.30 + vS)).a, b = texture2D(uRauschen, vec2(x * 1.6 - uZeit * 0.36, y * 0.8 + vS * 3.0)).a;
+        float dicht = form * smoothstep(0.24, 0.72, a * 0.55 + b * 0.45 + 0.30 * (1.0 - x)) * smoothstep(0.10, 0.60, uSturm);
+        if (dicht < 0.005) discard;
+        vec3 r = vOrt - cameraPosition; float d = length(r); r /= d;
+        float s = max(dot(r, uSonne), 0.0);
+        dicht *= exp(-d / (uSicht * 9.0)) * (1.0 - schleier(r) * 0.8);
+        gl_FragColor = vec4(luftFarbe(r) * 1.34 + 0.12 + uSonnenFarbe * uSonnenKraft * (0.16 + 0.45 * s * s * s), dicht);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  netz.frustumCulled = false; netz.renderOrder = 4.5; netz.name = 'schneefahnen';
+  return netz;
 }
 
 function wolkenmeer() {

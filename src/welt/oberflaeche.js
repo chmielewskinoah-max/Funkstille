@@ -7,6 +7,8 @@ const ORDNER = 'landschaft/';
 export const L = {
   uSchnee: { value: null },        // R, G = Neigung, B = Körner (Glitzern), A = Höhe
   uFelswand: { value: null },      // R, G = Neigung, B = Vertiefungen (dunkel), A = Höhe
+  uEisfall: { value: null },       // gefrorener Wasserfall, aufgebaut wie uFelswand
+  uBerge: { value: null },         // ferne Berge, je Berg ein Viertel: R, G = Richtung, B = Schnee, A = Vertiefungen (dunkel)
 };
 
 const ladeBild = async (name) => { const b = new Image(); b.src = ORDNER + name; await b.decode(); return b; };
@@ -15,22 +17,45 @@ const einstellen = (t, kachel) => {
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.generateMipmaps = true; t.flipY = false; t.needsUpdate = true;
   return t;
 };
-/** Kachel mit vier Werten: im Bild stehen oben drei davon, darunter der vierte */
-async function kachel(name) {
+/** Bild mit vier Werten: oben stehen drei davon, darunter der vierte */
+async function kachel(name, wiederholen = true) {
   const b = await ladeBild(name), n = b.width, flaeche = document.createElement('canvas');
   flaeche.width = n; flaeche.height = 2 * n;
   const stift = flaeche.getContext('2d', { willReadFrequently: true });
   stift.drawImage(b, 0, 0);
   const oben = stift.getImageData(0, 0, n, n).data, unten = stift.getImageData(0, n, n, n).data;
   for (let i = 0; i < oben.length; i += 4) oben[i + 3] = unten[i];
-  return einstellen(new THREE.DataTexture(new Uint8Array(oben.buffer), n, n, THREE.RGBAFormat), true);
+  return einstellen(new THREE.DataTexture(new Uint8Array(oben.buffer), n, n, THREE.RGBAFormat), wiederholen);
 }
 
-/** Lädt alles für die Landschaft und liefert die Felsen: [{ geo, blatt }], dazu die Bilder je Blatt */
-export async function ladeLandschaft() {
-  const blatt = async (name) => { const [r, t] = await Promise.all([ladeBild(`felsen-${name}-richtung.webp`), ladeBild(`felsen-${name}-ton.webp`)]); return { richtung: einstellen(new THREE.Texture(r)), ton: einstellen(new THREE.Texture(t)) }; };
-  const [daten, gross, klein, schnee, wand] = await Promise.all([fetch(ORDNER + 'felsen.bin').then((a) => a.arrayBuffer()), blatt('gross'), blatt('klein'), kachel('schnee.webp'), kachel('fels.webp')]);
-  L.uSchnee.value = schnee; L.uFelswand.value = wand;
+/** Die fernen Berge: je Berg ein feines und ein grobes Gitter in Metern, hoehe = so hoch ist er */
+async function ladeBerge() {
+  const [daten, bild] = await Promise.all([fetch(ORDNER + 'berge.bin').then((a) => a.arrayBuffer()), kachel('berge.webp', false)]);
+  L.uBerge.value = bild;
+  const anzahl = new Uint32Array(daten, 0, 1)[0]; let ort = 4 + anzahl * 36;
+  return Array.from({ length: anzahl }, (_, i) => {
+    const zahl = new Uint32Array(daten, 4 + i * 36, 4), [x, z, breite, tiefe, hoehe] = new Float32Array(daten, 20 + i * 36, 5);
+    const netz = (punkte, dreiecke) => {
+      const roh = new Uint16Array(daten, ort, punkte * 4), o = new Float32Array(punkte * 3), uv = new Float32Array(punkte * 2), geo = new THREE.BufferGeometry(); ort += punkte * 8;
+      const ecken = new Uint16Array(daten, ort, dreiecke * 3); ort += (dreiecke * 6 + 3) & ~3;
+      for (let k = 0; k < punkte; k++) {
+        const px = roh[k * 4] / 65535 * (breite + 100) - 50, pz = roh[k * 4 + 2] / 65535 * (tiefe + 100) - 50;
+        o[k * 3] = x + px; o[k * 3 + 1] = roh[k * 4 + 1] / 65535 * 1200 - 400; o[k * 3 + 2] = z + pz;
+        const rand = 2 / 1024; uv[k * 2] = (i % 2 + Math.min(1 - rand, Math.max(rand, px / breite))) / 2; uv[k * 2 + 1] = (Math.floor(i / 2) + Math.min(1 - rand, Math.max(rand, pz / tiefe))) / 2;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(o, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(new THREE.BufferAttribute(ecken, 1));
+      geo.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(punkte * 4).map((_, k) => (k % 4 === 1 ? 127 : 0)), 4, true)); // die richtige Richtung steckt im Bild
+      return geo;
+    };
+    const fein = netz(zahl[0], zahl[1]), grob = netz(zahl[2], zahl[3]);
+    return { fein, grob, hoehe };
+  });
+}
+
+/** Felsen oder Eisblöcke: Formen aus <name>.bin, ihre Oberfläche in zwei Blättern (große und kleine) */
+async function ladeFormen(name, korn) {
+  const blatt = async (groesse, k) => { const [r, t] = await Promise.all([ladeBild(`${name}-${groesse}-richtung.webp`), ladeBild(`${name}-${groesse}-ton.webp`)]); return { richtung: einstellen(new THREE.Texture(r)), ton: einstellen(new THREE.Texture(t)), korn: k }; };
+  const [daten, ...blaetter] = await Promise.all([fetch(`${ORDNER}${name}.bin`).then((a) => a.arrayBuffer()), blatt('gross', korn[0]), blatt('klein', korn[1])]);
   const anzahl = new Uint32Array(daten, 0, 1)[0], kopf = new Uint32Array(daten, 4, anzahl * 3), auf4 = (n) => (n + 3) & ~3;
   let ort = 4 + anzahl * 12;
   const formen = Array.from({ length: anzahl }, (_, i) => {
@@ -44,12 +69,19 @@ export async function ladeLandschaft() {
     geo.setIndex(new THREE.BufferAttribute(ecken, 1));
     return { geo, blatt: nr };
   });
-  return { formen, blaetter: [{ ...gross, korn: 0.24 }, { ...klein, korn: 0.55 }] };
+  return { formen, blaetter };
+}
+
+/** Lädt alles für die Landschaft: { felsen, eis: je { formen: [{ geo, blatt }], blaetter }, berge } */
+export async function ladeLandschaft() {
+  const [berge, felsen, eis, schnee, wand, eisfall] = await Promise.all([ladeBerge(), ladeFormen('felsen', [0.24, 0.55]), ladeFormen('eis', [0.2, 0.2]), kachel('schnee.webp'), kachel('fels.webp'), kachel('eisfall.webp')]);
+  L.uSchnee.value = schnee; L.uFelswand.value = wand; L.uEisfall.value = eisfall;
+  return { berge, felsen, eis };
 }
 
 // ---------- Gemeinsame Bausteine ----------
 export const NAH_KOPF = /* glsl */`
-  uniform sampler2D uSchnee, uFelswand;
+  uniform sampler2D uSchnee, uFelswand, uEisfall;
   const vec2 WIND_U = vec2(0.90, 0.436), WIND_V = vec2(-0.436, 0.90); // Rippeln laufen mit dem Wind
   vec3 schneeFarbe(float hoch, float oben) { return mix(vec3(0.68, 0.81, 0.92), vec3(0.86, 0.94, 1.0), smoothstep(0.25, 0.95, oben)) * (0.91 + 0.13 * hoch); }
   // Warmer, dunkler Fels: helle Bruchkanten, dunkle Fugen, rostige und graue Stellen
@@ -59,17 +91,26 @@ export const NAH_KOPF = /* glsl */`
     c = mix(c, vec3(dot(c, vec3(0.4))) * vec3(0.95, 1.0, 1.06), smoothstep(0.50, 0.25, rost) * 0.7);
     return c * (0.28 + 0.72 * tief);
   }
-  float glitzern = 0.0, mulde = 1.0;
+  // Eis: außen fast weiß, nach innen und in Spalten immer blauer
+  vec3 eisFarbe(float tief) {
+    vec3 c = mix(vec3(0.66, 0.78, 0.84), vec3(0.27, 0.49, 0.61), smoothstep(0.0, 0.55, tief));
+    return mix(c, vec3(0.045, 0.19, 0.31), smoothstep(0.45, 1.0, tief));
+  }
+  float glitzern = 0.0, mulde = 1.0, eisig = 0.0;
 `;
 const NAH_ANFANG = /* glsl */`
   vec3 nW = inverseTransformDirection(normal, viewMatrix);
   vec2 oW = vec2(dot(vWeltOrt.xz, WIND_U), dot(vWeltOrt.xz, WIND_V));
   vec4 grob = texture2D(uRauschen, (vWeltOrt.xz + vWeltOrt.y * vec2(0.6, 0.45)) * 0.0245 + 0.3);
   vec4 fleck = texture2D(uRauschen, (vWeltOrt.xz + vWeltOrt.y * vec2(0.35, 0.8)) * 0.21);
-  // Schneefahnen, die über den Boden treiben
-  vec2 quer = vec2(-uWindRichtung.y, uWindRichtung.x);
-  vec2 uvT = vec2(dot(vWeltOrt.xz, uWindRichtung) * 0.045, dot(vWeltOrt.xz, quer) * 0.30) - vec2(dot(uDrift, uWindRichtung) * 0.055, 0.0);
-  float treiben = smoothstep(0.62, 0.95, texture2D(uRauschen, uvT).a) * uSturm * smoothstep(60.0, 8.0, vViewPosition.z) * max(nW.y, 0.0);
+  // Bodentreiben: Schnee zieht in schmalen, sich windenden Bahnen über den Boden
+  float treiben = 0.0;
+  if (vViewPosition.z < 90.0) {
+    vec2 quer = vec2(-uWindRichtung.y, uWindRichtung.x), mitWind = vec2(dot(vWeltOrt.xz, uWindRichtung), dot(vWeltOrt.xz, quer));
+    float lauf = dot(uDrift, uWindRichtung); mitWind.y += (grob.a - 0.5) * 2.0;
+    float b1 = texture2D(uRauschen, mitWind * vec2(0.030, 0.17) - vec2(lauf * 0.021, 0.0)).a, b2 = texture2D(uRauschen, mitWind * vec2(0.085, 0.62) - vec2(lauf * 0.066, 0.3)).a;
+    treiben = smoothstep(0.42, 1.0, b1 * 0.70 + b2 * 0.36) * smoothstep(0.10, 0.80, uSturm) * smoothstep(90.0, 25.0, vViewPosition.z) * smoothstep(0.62, 0.90, nW.y);
+  }
 `;
 const NAH_ENDE = /* glsl */`
   normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
@@ -153,8 +194,85 @@ export const BLOCK = NAH_ANFANG + /* glsl */`
   nW = normalize(nW + vec3(k.x * WIND_U.x + k.y * WIND_V.x, 0.0, k.x * WIND_U.y + k.y * WIND_V.y) + mix(vec3(kF.x, kF.y, 0.0), vec3(0.0, kF.y, kF.x), seit));
 ` + NAH_ENDE;
 
+/** Ferne Berge: Grate, Rinnen und Schnee stecken im Bild, dazu feiner Fels aus der Kachel. uMass = Wiederholungen je Meter */
+export const BERG = /* glsl */`
+  vec4 bild = texture2D(uBerge, vBlockUv);
+  vec2 nk = bild.rg * 2.0 - 1.0;
+  vec3 nW = normalize(vDreh * vec3(nk.x, sqrt(max(0.01, 1.0 - dot(nk, nk))), nk.y));
+  vec4 grob = texture2D(uRauschen, (vWeltOrt.xz + vWeltOrt.y * vec2(0.6, 0.45)) * uMass * 0.21 + 0.3);
+  float seit = step(0.5, abs(nW.x) / (abs(nW.x) + abs(nW.z) + 0.001));
+  vec2 wA = vWeltOrt.xy * uMass, wB = vWeltOrt.zy * uMass + 0.37, wO = seit > 0.5 ? wB : wA;
+  vec2 wX = seit > 0.5 ? dFdx(wB) : dFdx(wA), wY = seit > 0.5 ? dFdy(wB) : dFdy(wA);
+  vec4 wand = textureGrad(uFelswand, wO, wX, wY), korn = vec4(0.5, 0.5, 1.0, 0.5);
+  float nahFein = 1.0 - smoothstep(uFeinBis * 20.0, uFeinBis * 30.0 + 0.001, vViewPosition.z);
+  if (nahFein > 0.0) korn = mix(korn, textureGrad(uFelswand, wO * 4.1 + 0.2, wX * 4.1, wY * 4.1), nahFein);
+  float weiss = bild.b + (0.5 - wand.a) * 0.55 + (0.5 - korn.a) * 0.45 + (grob.b - 0.5) * 0.45 + (wand.g - 0.5) * 0.35;
+  weiss = smoothstep(0.36, 0.56, weiss);
+  vec3 felsF = felsFarbe(clamp(0.06 + wand.a * 0.45 + korn.a * 0.35 + (grob.a - 0.5) * 0.7, 0.0, 1.0), grob.b, wand.b * korn.b);
+  felsF = mix(felsF, vec3(0.62, 0.68, 0.73), smoothstep(0.45, 0.80, nW.y * 0.5 + grob.a * 0.5 + (0.5 - korn.a) * 0.4) * 0.35); // Reif
+  diffuseColor.rgb *= mix(felsF, schneeFarbe(0.4 + 0.6 * grob.a, nW.y), weiss);
+  float schneeig = weiss; mulde = mix(bild.a, 1.0, 0.12);
+  vec2 kF = ((wand.rg - 0.5) * 1.8 + (korn.rg - 0.5) * 1.3) * mix(1.0, 0.16, weiss);
+  nW = normalize(nW + mix(vec3(kF.x, kF.y, 0.0), vec3(0.0, kF.y, kF.x), seit));
+` + NAH_ENDE;
+
+/** Eisblöcke: Form und Schneehaube stecken in Bildern (wie bei den Felsen), dazu Jahresschichten und angewehter Reif */
+export const EISBLOCK = /* glsl */`
+  vec3 nGrob = inverseTransformDirection(normal, viewMatrix);
+  vec4 ton = texture2D(uBlockTon, vBlockUv);
+  vec3 nW = normalize(vDreh * (texture2D(uBlockRichtung, vBlockUv).xyz * 2.0 - 1.0));
+  float rand = smoothstep(-0.70, -0.88, vLicht.z);
+  ton.rg = mix(ton.rg, vec2(0.5, 0.45), rand); nW = normalize(mix(nW, nGrob, rand));
+  vec4 fleck = texture2D(uRauschen, (vWeltOrt.xz + vWeltOrt.y * vec2(0.35, 0.8)) * uMass);
+  vec4 grob = texture2D(uRauschen, (vWeltOrt.xz * vec2(1.0, 0.9) + vWeltOrt.y * vec2(0.6, 0.45)) * uMass * 0.23 + 0.3);
+  float schicht = texture2D(uRauschen, vec2(vLicht.z * 0.62 + (fleck.a - 0.5) * 0.05 + vBlockTon * 3.7, grob.a * 0.12 + vBlockTon)).a;
+  float weiss = max(ton.b, smoothstep(0.40, 0.85, nW.y * 0.75 + (fleck.a - 0.5) * 0.5 + ton.r * 0.25));
+  float reif = smoothstep(0.42, 0.80, -dot(nGrob.xz, uWindRichtung) * 0.30 + fleck.a * 0.45 + grob.b * 0.35 + ton.r * 0.20 + nW.y * 0.25 - (1.0 - ton.g) * 0.35);
+  float tief = clamp(0.30 + (1.0 - ton.g) * 0.95 + (schicht - 0.5) * 0.75 + (0.5 - ton.r) * 0.55 + (grob.a - 0.5) * 0.5 - vLicht.x * 0.22, 0.0, 1.0);
+  vec3 eisF = eisFarbe(tief) * vBlockTonHell;
+  eisF = mix(eisF, vec3(0.70, 0.79, 0.85), reif * 0.62);
+  diffuseColor.rgb *= mix(eisF, schneeFarbe(0.35 + 0.65 * fleck.a, max(nW.y, 0.4)), weiss);
+  float schneeig = max(weiss, reif * 0.5); eisig = 1.0 - max(weiss, reif * 0.7); mulde = mix(ton.g, 1.0, 0.15 + 0.3 * weiss);
+  nW = normalize(nW + vec3(fleck.r - 0.5, 0.0, fleck.g - 0.5) * 0.35 * weiss);
+` + NAH_ENDE;
+
+/** Eisstrom unter den Blöcken, gefrorene Wasserfälle und Zapfen. #define FALL = Wasserfall */
+export const EIS = NAH_ANFANG + /* glsl */`
+  float seit = step(0.5, abs(nW.x) / (abs(nW.x) + abs(nW.z) + 0.001));
+  #ifdef FALL
+    vec4 wand = texture2D(uEisfall, vBlockUv), korn = texture2D(uEisfall, vBlockUv * 3.1 + 0.37);
+    vec2 kF = (wand.rg - 0.5) * 2.6 + (korn.rg - 0.5) * 1.3;
+    float steil = 1.0 - smoothstep(0.62, 0.90, nW.y);
+  #else
+    vec2 wA = vWeltOrt.xy * uMass, wB = vWeltOrt.zy * uMass + 0.37;
+    vec2 wO = seit > 0.5 ? wB : wA, wX = seit > 0.5 ? dFdx(wB) : dFdx(wA), wY = seit > 0.5 ? dFdy(wB) : dFdy(wA);
+    vec4 wand = textureGrad(uFelswand, wO, wX, wY), korn = textureGrad(uFelswand, wO * 3.7, wX * 3.7, wY * 3.7);
+    vec2 kF = (wand.rg - 0.5) * 1.5 + (korn.rg - 0.5) * 0.8;
+    float steil = 1.0 - smoothstep(0.55, 0.80, nW.y);
+  #endif
+  float innen = 1.0 - vLicht.y; // Spalten
+  vec4 s1 = texture2D(uSchnee, oW * uMass * 1.2);
+  float weiss = 1.0 - steil; weiss = smoothstep(0.35, 0.65, weiss + (fleck.a - 0.5) * 0.5 + (0.5 - wand.a) * 0.3 - innen * 0.25);
+  float reif = smoothstep(0.45, 0.80, -dot(nW.xz, uWindRichtung) * 0.25 + fleck.a * 0.35 + grob.b * 0.30 + wand.a * 0.30 + nW.y * 0.25 - innen * 0.4);
+  float tief = clamp(0.28 + innen * 0.85 + (0.55 - wand.a) * 0.75 + (0.5 - korn.a) * 0.30 + (1.0 - wand.b) * 0.55 + (grob.a - 0.5) * 0.45 - vLicht.x * 0.22, 0.0, 1.0);
+  vec3 eisF = mix(eisFarbe(tief), vec3(0.70, 0.79, 0.85), reif * 0.60);
+  diffuseColor.rgb *= mix(eisF, schneeFarbe(s1.a, max(nW.y, 0.35)), weiss);
+  float schneeig = max(weiss, reif * 0.5); eisig = 1.0 - max(weiss, reif * 0.7); glitzern = s1.b * weiss;
+  mulde = mix(wand.b * (0.7 + 0.3 * korn.b), 1.0, weiss);
+  kF *= 1.0 - weiss;
+  nW = normalize(nW + vec3(s1.r - 0.5, 0.0, s1.g - 0.5) * weiss * 0.8 + mix(vec3(kF.x, kF.y, 0.0), vec3(0.0, kF.y, kF.x), seit));
+` + NAH_ENDE;
+
 /** Schnee glänzt im Gegenlicht, einzelne Körner blitzen auf */
 export const NAH_GLANZ = /* glsl */`
       vec3 zumAuge = normalize(cameraPosition - vWeltOrt);
       float treffer = saturate(dot(normalize(uSonne + zumAuge), nW));
-      outgoingLight += uSonnenFarbe * uSonnenKraft * vLicht.x * schneeig * (pow(treffer, 14.0) * 0.20 + pow(treffer, 5.0) * smoothstep(0.70, 0.92, glitzern) * 1.6 * smoothstep(14.0, 3.0, vViewPosition.z));`;
+      outgoingLight += uSonnenFarbe * uSonnenKraft * vLicht.x * schneeig * (pow(treffer, 14.0) * 0.20 + pow(treffer, 5.0) * smoothstep(0.70, 0.92, glitzern) * 1.6 * smoothstep(14.0, 3.0, vViewPosition.z));
+      #ifdef TREIBEN
+        outgoingLight = mix(outgoingLight, luftFarbe(-zumAuge) * 0.95 + uSonnenFarbe * uSonnenKraft * (0.05 + 0.22 * vLicht.x), treiben * 0.72);
+      #endif
+      #ifdef EIS
+        // Blankes Eis spiegelt den Himmel, am stärksten bei flachem Blick
+        float flach = pow(1.0 - saturate(dot(zumAuge, nW)), 4.0);
+        outgoingLight += eisig * vLicht.y * (luftFarbe(reflect(-zumAuge, nW)) * (0.04 + 0.40 * flach) * mulde + uSonnenFarbe * uSonnenKraft * vLicht.x * pow(treffer, 60.0) * 1.2);
+      #endif`;

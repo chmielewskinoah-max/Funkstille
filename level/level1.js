@@ -97,7 +97,7 @@ export const LEVEL1 = {
   //   block = [kleinste, größte] Eisblöcke in Metern,  dicht = wie viele (1 = dicht an dicht),  zapfen = Eiszapfen je Meter Kante
   eis: [
     // Hängegletscher links vom Übergang: bricht aus der Wand und füllt den Kessel darunter
-    { art: 'bruch', zelle: [5.0, 7.5], hoch: 1.0, raster: 0.7, block: [1.1, 6.6], dicht: 1.2, zapfen: 2.2,
+    { art: 'bruch', zelle: [5.0, 7.5], hoch: 1.0, raster: 0.7, block: [1.1, 6.6], dicht: 1.2, zapfen: 1.0,
       punkte: [[-98, -116, 18, 3], [-66, -103, 17, 4], [-46, -93, 15, 4.5], [-31, -83, 13, 4], [-21, -74, 14, 3.5], [-15, -65, 11, 2.5], [-15, -56, 6, 1]] },
     // Gefrorene Wasserfälle in der Wand daneben
     { art: 'fall', raster: 0.45, punkte: [[-44, -61, 2.2, 0.6], [-35, -61.5, 3.4, 1.4], [-26, -62, 4.2, 1.6], [-19, -63, 5.0, 1.2]] },

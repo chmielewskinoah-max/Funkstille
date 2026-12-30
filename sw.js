@@ -1,8 +1,8 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = 'b9dddd5';
-const INFO = { nummer: '1.08', neues: 'Echter Schnee und Fels' };
+const VERSION = 'b7bcbc3';
+const INFO = { nummer: '1.09', neues: 'Berge, Eis und Sturm' };
 const DATEIEN = {
   'einstellungen.js': '4852e8ee3624',
   'figur/auge.webp': '163ea68c0d21',
@@ -26,6 +26,14 @@ const DATEIEN = {
   'icons/icon-192.png': '93fcd53b554b',
   'icons/icon-512.png': '47732114235a',
   'index.html': 'cd10d87da309',
+  'landschaft/berge.bin': 'd167224caef0',
+  'landschaft/berge.webp': '0b9b91ada20f',
+  'landschaft/eis-gross-richtung.webp': '947894e664b1',
+  'landschaft/eis-gross-ton.webp': 'cdee73ec2a28',
+  'landschaft/eis-klein-richtung.webp': '17629b12b1eb',
+  'landschaft/eis-klein-ton.webp': '2b71a8c2d41a',
+  'landschaft/eis.bin': '2ebfdcd18bbf',
+  'landschaft/eisfall.webp': '2e85920db074',
   'landschaft/fels.webp': '016c47367e2d',
   'landschaft/felsen-gross-richtung.webp': '67b797090f26',
   'landschaft/felsen-gross-ton.webp': 'a4963209338a',
@@ -33,7 +41,7 @@ const DATEIEN = {
   'landschaft/felsen-klein-ton.webp': '59c0b1a195e7',
   'landschaft/felsen.bin': 'aafd3f3ad074',
   'landschaft/schnee.webp': '6954187a269c',
-  'level/level1.js': '960031ec536c',
+  'level/level1.js': '6680b3ad80ac',
   'lib/BufferGeometryUtils.js': '319782169ed4',
   'lib/GLTFLoader.js': '7bbda9f3af9b',
   'lib/SkeletonUtils.js': 'eedd768765d6',
@@ -44,7 +52,7 @@ const DATEIEN = {
   'lib/three.core.js': '613e370f7663',
   'lib/three.module.js': '104f56145899',
   'manifest.json': '7f25fa2550cb',
-  'neuigkeiten.js': 'c22ad449bc67',
+  'neuigkeiten.js': 'c32ecdb3e14c',
   'src/anzeige/betrachter.js': '266ff299b4bf',
   'src/anzeige/leistung.js': '806a4f1666ef',
   'src/anzeige/menue.js': 'cfd3d2fcdcdb',
@@ -58,21 +66,21 @@ const DATEIEN = {
   'src/figur/schal.js': '409e3d5d4271',
   'src/figur/steuerung.js': '3a1457ae75cf',
   'src/figur/stoffe.js': '97e6e80b652f',
-  'src/grafik.js': 'f6a8a22f1756',
+  'src/grafik.js': '69cb49046184',
   'src/kamera.js': '3106916ed414',
-  'src/main.js': 'f9f9a7ff3eef',
+  'src/main.js': 'e8eb6a7a6376',
   'src/speicher.js': '14760828b32f',
   'src/weg.js': '9c2c3197f1cd',
-  'src/welt/atmosphaere.js': 'deff6873c549',
-  'src/welt/eis.js': 'a5d5bc2d2525',
-  'src/welt/gelaende.js': '96d5c2a5a987',
-  'src/welt/kulisse.js': '76e00922e2f2',
-  'src/welt/oberflaeche.js': 'bb2148345ed6',
-  'src/welt/rauschen.js': '29b3d9cc134c',
+  'src/welt/atmosphaere.js': '8336a4ddaa12',
+  'src/welt/eis.js': 'fac33d449c7b',
+  'src/welt/gelaende.js': '0e3fd33cfe32',
+  'src/welt/kulisse.js': 'a7f0af6b6206',
+  'src/welt/oberflaeche.js': '7ad38367827a',
+  'src/welt/rauschen.js': '6faf5c320c6a',
   'src/welt/spuren.js': 'b9bebe08d002',
-  'src/welt/wetter.js': 'fe2711b05ea3',
+  'src/welt/wetter.js': 'f2fc12d2251b',
   'texte.js': 'adf9b55c102e',
-  'src/version.js': 'c9901bfa0d38',
+  'src/version.js': 'fb5ba4e7204b',
 };
 /* LISTE-ENDE */
 

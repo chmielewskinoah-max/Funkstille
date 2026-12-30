@@ -6,8 +6,8 @@ import { erstelleEis } from './eis.js';
 
 export function erstelleGelaende(boden, weg, level, landschaft) {
   const gruppe = new THREE.Group();
-  gruppe.add(hang(boden), felsen(boden, landschaft));
-  if (level.eis) gruppe.add(erstelleEis(boden, level.eis));
+  gruppe.add(hang(boden), felsen(boden, landschaft.felsen));
+  if (level.eis) gruppe.add(erstelleEis(boden, weg, level.eis, landschaft.eis));
   if (level.zelt) gruppe.add(zelt(boden, weg, level.zelt));
   return gruppe;
 }

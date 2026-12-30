@@ -104,37 +104,3 @@ function alsTextur(daten, n) {
   t.needsUpdate = true;
   return t;
 }
-
-/**
- * Nahtloses Felsmuster aus kantigen Bruchflächen.
- * R, G = Neigung, B = Risse (dunkel = Riss), A = wie weit das Stück vorsteht
- */
-export function felsTextur(n = 512) {
-  const h = new Float32Array(n * n), riss = new Float32Array(n * n), daten = new Uint8Array(n * n * 4), z = {};
-  // Drei Größen von Bruchstücken, breiter als hoch: [Stücke quer, Stücke hoch, Stärke, Rissbreite]
-  const LAGEN = [[3, 4, 0.46, 0.06], [7, 10, 0.27, 0.06], [16, 24, 0.15, 0.09]];
-  for (let y = 0, k = 0; y < n; y++) for (let x = 0; x < n; x++, k++) {
-    const u = x / n, v = y / n;
-    const wu = (schichten(u * 5, v * 5, 2, 5) - 0.5) * 0.10, wv = wu * 0.7 + (rauschen(u * 3, v * 3, 3) - 0.5) * 0.10, wo = rauschen(u * 6, v * 6, 6) * 0.6;
-    let hoch = 0, r = 1;
-    for (const [a, b, s, breit] of LAGEN) {
-      zellen((u + wu) * a, (v + wv) * b, z, a, b);
-      hoch += s * (z.a + (z.dx * (z.b - 0.5) + z.dy * (z.c - 0.5)) * 1.7);
-      // Nicht jede Kante ist ein Riss, sonst sieht es aus wie ein Netz
-      r = Math.min(r, 1 - (1 - weich(0, breit, z.f2 - z.f1)) * weich(0.55, 0.85, wo + z.b * 0.5) * (0.4 + s));
-    }
-    h[k] = hoch + (schichten(u * 24, v * 24, 3, 24) - 0.5) * 0.22; riss[k] = r;
-  }
-  // Kanten etwas abrunden, sonst werden daraus dünne schwarze Striche
-  const weicher = (f) => { for (const [ax, ay] of [[1, 0], [0, 1], [1, 0], [0, 1]]) { const g = f.slice(); for (let y = 0, k = 0; y < n; y++) for (let x = 0; x < n; x++, k++) f[k] = (g[k] * 2 + g[((y + ay) % n) * n + (x + ax) % n] + g[((y - ay + n) % n) * n + (x - ax + n) % n]) / 4; } };
-  weicher(h); weicher(h); weicher(riss);
-  let min = 9, max = -9; for (const w of h) { min = Math.min(min, w); max = Math.max(max, w); }
-  const klemme = (w) => Math.max(0, Math.min(255, Math.round(w)));
-  for (let y = 0, k = 0; y < n; y++) for (let x = 0; x < n; x++, k++) {
-    const dx = h[y * n + (x + 1) % n] - h[y * n + (x + n - 1) % n], dy = h[((y + 1) % n) * n + x] - h[((y + n - 1) % n) * n + x];
-    const sanft = (d) => 127.5 - 127 * d * 9 / (1 + Math.abs(d * 9));
-    daten[k * 4] = klemme(sanft(dx)); daten[k * 4 + 1] = klemme(sanft(dy));
-    daten[k * 4 + 2] = klemme(riss[k] * 255); daten[k * 4 + 3] = klemme((h[k] - min) / (max - min) * 255);
-  }
-  return alsTextur(daten, n);
-}
