@@ -11,7 +11,7 @@
 |---|---|
 | `schritt-1` bis `-8` | `stapfen-1` bis `-8`, tiefer gestimmt, mit leisem Stoß |
 | `schrei` | `schrei-a`, mit Zittern und Echo (`schrei-b` und `-c` liegen zum Tauschen bereit) |
-| `tod-schnee`, `-eis`, `-stein` | `aufprall-…` (Kenney), `cloth…`, `ice-4`, `stapfen-…` und berechnete Anteile |
+| `tod-schnee`, `-eis`, `-stein` | `aufprall-…` (Kenney), `cloth…`, `ice-4`, `stapfen-…`, und berechnete Anteile |
 | `stoff-…` | `cloth1` bis `cloth4` |
 | `ein-…`, `aus-…` | berechnetes Rauschen, Klangfarbe aus `breath-3` |
 | `schreck-…` | `gasp-1`, `gasp-2` |

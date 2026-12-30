@@ -5,6 +5,7 @@
 //  Danach wie immer: node werkzeuge/app-bauen.mjs
 // ============================================================
 export const NEUIGKEITEN = [
+  { version: '1.16', text: 'Eis und Fels härter' },
   { version: '1.15', text: 'Aufprall mit Abprallen' },
   { version: '1.14', text: 'Aufprall je Untergrund' },
   { version: '1.13', text: 'Längerer Sturzschrei' },

@@ -1,4 +1,4 @@
 // Wird automatisch geschrieben von werkzeuge/app-bauen.mjs
-export const VERSION = '39ebae2';
-export const NUMMER = '1.15';
-export const NEUES = 'Aufprall mit Abprallen';
+export const VERSION = 'cb79606';
+export const NUMMER = '1.16';
+export const NEUES = 'Eis und Fels härter';

@@ -158,7 +158,7 @@ def koerper(x, z, ab, wucht):
     lege(x, band(aufnahme_tief(f'cloth{z.integers(1, 5)}', 0.9), 300, 6000), ab + 0.012, 0.35 * wucht)
     for i in range(3):  # Karabiner und Pickel am Rucksack
         m = int(0.09 * R); tm = np.arange(m) / R; ton = z.uniform(1900, 3600)
-        lege(x, (np.sin(2 * np.pi * ton * tm) + 0.6 * np.sin(2 * np.pi * ton * 1.51 * tm)) * np.exp(-tm / 0.018), ab + z.uniform(0.005, 0.07), 0.09 * wucht)
+        lege(x, (np.sin(2 * np.pi * ton * tm) + 0.6 * np.sin(2 * np.pi * ton * 1.51 * tm)) * np.exp(-tm / 0.018), ab + z.uniform(0.005, 0.07), 0.04 * wucht)
 
 
 def aufschlag(art):
@@ -172,21 +172,26 @@ def aufschlag(art):
         elif art == 'eis':
             lege(x, band(z.standard_normal(m), 1600, 8000) * np.exp(-tm / 0.014), ab, 0.8 * wucht)
             lege(x, aufnahme_tief('ice-4', 0.9)[:m] * np.exp(-tm / 0.09), ab + 0.004, 0.8 * wucht)
-            lege(x, aufnahme_tief(f'aufprall-glas-{2 + nr % 2}', 1.1), ab + 0.02, 0.35 * wucht)
+            lege(x, band(koerner(z, huelle([(0, 1), (.04, .7), (.14, .15), (.34, 0)], m), 2200, 1500, 7000, ring=(0.0002, 0.0009)), 900, None), ab, 0.8 * wucht)
+            for ort in (0.0, 0.019, 0.047):  # es knallt und reißt
+                k = int(0.03 * R); lege(x, band(z.standard_normal(k), 1100, 7500) * np.exp(-np.arange(k) / R / 0.004), ab + ort, 0.75 * wucht)
         else:
-            lege(x, band(z.standard_normal(m), 900, 4500) * np.exp(-tm / 0.018), ab, 0.9 * wucht)
-            lege(x, aufnahme_tief(f'aufprall-stein-{1 + nr % 2}', 0.8)[:m] * np.exp(-tm / 0.07), ab, 0.75 * wucht)
-            for ort in (0.003, 0.028):  # Knacken
-                k = int(0.02 * R); lege(x, band(z.standard_normal(k), 800, 4500) * np.exp(-np.arange(k) / R / 0.0035), ab + ort, 0.6 * wucht)
+            lege(x, z.standard_normal(m) * np.exp(-tm / 0.0025), ab, 1.0 * wucht)                        # der harte erste Schlag
+            lege(x, band(z.standard_normal(m), 140, 1100) * np.exp(-tm / 0.028), ab, 1.0 * wucht)         # Wucht gegen etwas, das nicht nachgibt
+            lege(x, band(z.standard_normal(m), 1500, 5500) * np.exp(-tm / 0.009), ab + 0.002, 0.6 * wucht)
+            lege(x, aufnahme_tief(f'aufprall-stein-{1 + nr % 2}', 1.25)[:m] * np.exp(-tm / 0.016), ab, 0.6 * wucht)
+            for ort in (0.012, 0.031):  # Knacken
+                k = int(0.02 * R); lege(x, band(z.standard_normal(k), 800, 4500) * np.exp(-np.arange(k) / R / 0.003), ab + ort, 0.55 * wucht)
     # ausrutschen und liegen bleiben
     v = huelle([(0, 0), (.68, 0), (.78, 1), (1.1, .45), (1.45, 0), (2.0, 0)], n)
     if art == 'schnee': lege(x, band(koerner(z, v, 1500, 700, 5000), 500, None) + band(z.standard_normal(n), 600, 5000) * v * 0.5, 0, 0.28)
     elif art == 'eis': lege(x, band(z.standard_normal(n), 2500, 7000) * v, 0, 0.14)
     else:
         for ort in np.sort(z.uniform(0.72, 1.35, 7)):
-            k = int(0.12 * R); lege(x, band(aufnahme_tief(f'aufprall-stein-{z.integers(1, 3)}', z.uniform(0.6, 0.9)), 300, 5000)[:k] * np.exp(-np.arange(k) / R / 0.03), ort, 0.3 * (1.4 - ort))
+            k = int(0.06 * R); lege(x, band(z.standard_normal(k), 500, 3500) * np.exp(-np.arange(k) / R / 0.006), ort, 0.3 * (1.4 - ort))  # kleine Brocken, trocken
     x = np.tanh(band(x, 60, None) * 1.15)
-    return blende(x + echo(x, 0.6, 4000, z)[:n] * 0.12, 0.001, 0.3)
+    if art != 'stein': x = x + echo(x, 0.6, 4000, z)[:n] * 0.05
+    return blende(x, 0.0003, 0.3)
 
 
 for art in ('schnee', 'eis', 'stein'): schreibe(f'tod-{art}', aufschlag(art), 0.92)
