@@ -298,7 +298,7 @@ async function teilTon() {
   await seite.waitForFunction(() => spiel.ton.ctx?.state === 'running', null, { timeout: 8000 }).catch(() => {});
   pruefe('Ton startet beim Antippen', await seite.evaluate(() => spiel.ton.ctx?.state) === 'running');
   const klaenge = await seite.evaluate(async () => { spiel.bild.setAnimationLoop(null); await spiel.ton.fertig; return Object.values(spiel.ton.klang).flat().length; });
-  pruefe('Alle Klangdateien da', klaenge === 32, klaenge);
+  pruefe('Alle Klangdateien da', klaenge === 34, klaenge);
   // 1. gehen: Schritte wie Fußspuren, Atem wird stärker   2. Menü: still   3. Absturz   4. Hintergrund
   const e = await seite.evaluate(async () => {
     const { ton, schritt, eingabe, steuerung, menue, mara, wetter, werte } = spiel, g = ton.gespielt, lauf = (s) => { for (let i = 0; i < s * 60; i++) schritt(1 / 60); };
@@ -306,7 +306,7 @@ async function teilTon() {
     lauf(3); const ruhig = mara.bewegung.puste; eingabe.stick.y = 1; lauf(12); eingabe.stick.y = 0;
     const aus = { fuesse, schritte: g.schritt, atem: [g.ein, g.aus], puste: [ruhig, mara.bewegung.puste] };
     lauf(1); menue.oeffne(); const vorher = JSON.stringify(g); lauf(6); aus.menueStill = JSON.stringify(g) === vorher; menue.schliesse(); lauf(0.5);
-    steuerung.abrutschen(1, 0); lauf(2); aus.sturz = [g.schreck, g.rutschen, g.schrei, g.tod];
+    steuerung.abrutschen(1, 0); lauf(2); aus.sturz = [g.schreck, g.rutschen, g.schrei, (g['tod-schnee'] ?? 0) + (g['tod-eis'] ?? 0) + (g['tod-stein'] ?? 0)];
     // Der Wind im Ton folgt dem Wind auf dem Bild
     const paare = []; for (let i = 0; i < 90; i++) { lauf(1); paare.push([wetter.wind.staerke, ton.v]); }
     const m = (k) => paare.reduce((s, p) => s + p[k], 0) / paare.length, a = m(0), b = m(1), sum = (f) => paare.reduce((s, p) => s + f(p), 0);
@@ -333,6 +333,16 @@ async function teilSchal() {
     let l = laengstes(); for (let i = 0; i < 30; i++) { lauf(); l = Math.max(l, laengstes()); }
     return { l, schwarz };
   });
+  const boeden = await seite.evaluate(() => {
+    const { steuerung: s, schritt, weg, kamera, boden, eingabe: e } = spiel, aus = new Set();
+    for (const [m, seite] of [[70, -1], [46, 1], [106, 1]]) {
+      s.vonVorn(); s.setzeAuf(weg.start + m); kamera.springe(s); e.stick.x = seite; for (let i = 0; i < 700 && s.modus !== 'faellt'; i++) schritt(1 / 60);
+      e.stick.x = 0; while (s.modus === 'faellt' && s.fallZeit < 1.29) schritt(1 / 60);
+      aus.add(boden.untergrundBei(s.ort.x, s.ort.z)); while (s.modus === 'faellt') schritt(1 / 60);
+    }
+    return [...aus].sort().join(', ');
+  });
+  pruefe('Aufschlag passt zum Untergrund: Eis, Stein, Schnee', boeden === 'eis, schnee, stein', boeden);
   pruefe('Nach dem Neustart liegt der Schal sofort richtig', e.l < 2.5, e.l.toFixed(2));
   pruefe('Kurz schwarzes Bild vor dem Neustart', e.schwarz > 0.6 && e.schwarz < 0.85, e.schwarz.toFixed(2));
 }

@@ -1,8 +1,8 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = '2190d54';
-const INFO = { nummer: '1.13', neues: 'Längerer Sturzschrei' };
+const VERSION = '1dc02cf';
+const INFO = { nummer: '1.14', neues: 'Aufprall je Untergrund' };
 const DATEIEN = {
   'einstellungen.js': '20a0f51a11f5',
   'figur/auge.webp': '163ea68c0d21',
@@ -57,7 +57,9 @@ const DATEIEN = {
   'klang/stoff-2.mp3': '1abe064fa1b2',
   'klang/stoff-3.mp3': 'c16051c83280',
   'klang/stoff-4.mp3': '8340ac33b916',
-  'klang/tod.mp3': '56c12422c4cf',
+  'klang/tod-eis.mp3': 'e12e88338f6f',
+  'klang/tod-schnee.mp3': 'e75dfee7b84d',
+  'klang/tod-stein.mp3': '793d2247830b',
   'landschaft/berge.bin': 'd167224caef0',
   'landschaft/berge.webp': '0b9b91ada20f',
   'landschaft/eis-gross-richtung.webp': '947894e664b1',
@@ -84,12 +86,12 @@ const DATEIEN = {
   'lib/three.core.js': '613e370f7663',
   'lib/three.module.js': '104f56145899',
   'manifest.json': '7f25fa2550cb',
-  'neuigkeiten.js': '8e5c86f884ce',
+  'neuigkeiten.js': '95408dd20955',
   'src/anzeige/betrachter.js': '266ff299b4bf',
   'src/anzeige/leistung.js': '806a4f1666ef',
   'src/anzeige/menue.js': 'cfd3d2fcdcdb',
   'src/app.js': '88d9b80208ab',
-  'src/boden.js': '0af0b0914f67',
+  'src/boden.js': '9a1151563547',
   'src/eingabe.js': '1c8323e931c5',
   'src/figur/bewegung.js': '28d5a4c150e9',
   'src/figur/kleidung.js': 'c0d9d08f4009',
@@ -100,9 +102,9 @@ const DATEIEN = {
   'src/figur/stoffe.js': '97e6e80b652f',
   'src/grafik.js': '69cb49046184',
   'src/kamera.js': '3106916ed414',
-  'src/main.js': '930d9e0e7271',
+  'src/main.js': '93a4162487a3',
   'src/speicher.js': '14760828b32f',
-  'src/ton.js': '93e229ba138a',
+  'src/ton.js': 'b968f50f0b7d',
   'src/weg.js': '9c2c3197f1cd',
   'src/welt/atmosphaere.js': '8336a4ddaa12',
   'src/welt/eis.js': 'fac33d449c7b',
@@ -113,7 +115,7 @@ const DATEIEN = {
   'src/welt/spuren.js': 'b9bebe08d002',
   'src/welt/wetter.js': 'f2fc12d2251b',
   'texte.js': 'adf9b55c102e',
-  'src/version.js': '52684c09d024',
+  'src/version.js': 'ed29aa71d890',
 };
 /* LISTE-ENDE */
 

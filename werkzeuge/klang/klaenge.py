@@ -135,27 +135,47 @@ def schrei(quelle='schrei-a'):
     return blende(nass[:int(1.9 * R)], 0.008, 0.3)
 
 
-def aufschlag():
-    z = np.random.default_rng(33); n = int(4.4 * R); t = np.arange(n) / R
-    f = 38 + 90 * np.exp(-t * 16); tief = np.sin(2 * np.pi * np.cumsum(f) / R) * np.clip(t / 0.003, 0, 1) * np.exp(-t / 0.64)
-    x = np.tanh(tief * 3) * 0.9
-    x += band(z.standard_normal(n), 100, 900) * np.exp(-t / 0.15) * 2.4            # Körper auf Schnee und Eis
-    x += band(z.standard_normal(n), 1200, 4500) * np.exp(-t / 0.02) * 1.1          # harter Knall im ersten Moment
-    x += band(koerner(z, huelle([(0, 1), (.16, .5), (.6, 0), (4.4, 0)], n), 1800, 300, 1900), None, 2800) * 0.35
-    # Knacken beim Aufprall: ein paar harte, kurze Brüche dicht hintereinander
-    for ort, laut in ((0.004, 1.0), (0.026, 0.7), (0.041, 0.85), (0.079, 0.45)):
-        m = int(0.02 * R); a = int(ort * R)
-        x[a:a + m] += band(z.standard_normal(m), 700, 4200) * np.exp(-np.arange(m) / R / 0.0035) * laut * 3.2
-    # Nachhall in der Stille: dunkler, leicht schräger Klang
-    for ton, laut in ((55, 0.3), (58.4, 0.26), (110, 0.16), (164, 0.07)):
-        x += np.sin(2 * np.pi * ton * t) * laut * np.clip((t - 0.02) / 0.1, 0, 1) * np.exp(-t / 1.5)
-    return blende(x, 0.001, 1.0)
+def lege(x, teil, ab, laut):
+    """einen Klang bei Sekunde "ab" dazumischen, mit Höchstwert "laut" """
+    a = int(ab * R); teil = teil[:len(x) - a]; x[a:a + len(teil)] += teil * laut / max(1e-6, np.abs(teil).max())
+
+
+def aufnahme_tief(name, tiefer=1.0):
+    q = lies(name); q = q[max(0, np.argmax(np.abs(q) > 0.05 * np.abs(q).max()) - 100):]
+    return resample_poly(q, int(100 * tiefer), 100) if tiefer != 1 else q
+
+
+# Ein Aufschlag je Untergrund: erst der Körper (bei allen gleich schwer), dann das, worauf sie fällt
+def aufschlag(art):
+    z = np.random.default_rng({'schnee': 33, 'eis': 34, 'stein': 35}[art]); n = int(2.8 * R); t = np.arange(n) / R; x = np.zeros(n)
+    lege(x, aufnahme_tief('aufprall-schlag', 1.3), 0, 0.8)
+    lege(x, aufnahme_tief('aufprall-weich', 1.2), 0.005, 0.7)
+    f = 42 + 70 * np.exp(-t * 20); x += np.sin(2 * np.pi * np.cumsum(f) / R) * np.clip(t / 0.004, 0, 1) * np.exp(-t / 0.16) * 0.55
+    if art == 'schnee':  # dumpfes „Wumpf“, der Schnee gibt nach und rieselt hinterher
+        x += band(z.standard_normal(n), 120, 750) * huelle([(0, 0), (.012, 1), (.09, .5), (.3, .08), (.6, 0), (2.8, 0)], n) * 2.2
+        lege(x, aufnahme_tief('stapfen-2', 1.5), 0.01, 0.75); lege(x, aufnahme_tief('stapfen-5', 1.35), 0.07, 0.5)
+        x += band(z.standard_normal(n), 900, 3800) * huelle([(0, 0), (.08, 0), (.2, 1), (.7, .3), (1.6, 0), (2.8, 0)], n) * 0.09
+        x = band(x, None, 4500)
+    elif art == 'eis':  # heller Knall, das Eis bricht, Splitter klirren nach
+        x += band(z.standard_normal(n), 1400, 7000) * np.exp(-t / 0.02) * 1.3
+        lege(x, aufnahme_tief('ice-4', 1.15), 0.004, 0.75); lege(x, aufnahme_tief('aufprall-glas-1', 1.5), 0.012, 0.55); lege(x, aufnahme_tief('ice-2', 1.6), 0.18, 0.3)
+        for ort in np.sort(z.uniform(0.09, 1.1, 14)):
+            lege(x, aufnahme_tief(f'aufprall-glas-{z.integers(2, 4)}', z.uniform(0.7, 1.2)), ort, 0.32 * np.exp(-ort * 2.2) + 0.03)
+    else:  # hart und trocken, Knacken, dann poltern Steine hinterher
+        x += band(z.standard_normal(n), 600, 3200) * np.exp(-t / 0.028) * 1.5
+        lege(x, aufnahme_tief('aufprall-stein-1'), 0, 0.85)
+        for ort, laut in ((0.004, 1.0), (0.033, 0.7), (0.07, 0.45)):
+            m = int(0.02 * R); i = int(ort * R); x[i:i + m] += band(z.standard_normal(m), 700, 4200) * np.exp(-np.arange(m) / R / 0.0035) * laut * 2.5
+        for ort in np.sort(z.uniform(0.14, 1.5, 11)):
+            lege(x, band(aufnahme_tief(f'aufprall-stein-{z.integers(1, 3)}', z.uniform(0.55, 0.9)), 250, 5000)[:int(0.14 * R)] * np.exp(-np.arange(int(0.14 * R)) / R / 0.04), ort, 0.45 * np.exp(-ort * 1.6) + 0.04)
+    x = np.tanh(x * 1.1)
+    return blende(echo(x, 1.4, 2500, z)[:n] * 0.35 + x, 0.001, 0.6)
 
 
 schreibe('schrei', schrei(), 0.8)
 if len(sys.argv) > 2:  # zum Vergleichen: die anderen beiden Schreie
     for n in 'bc': schreibe(f'schrei-{n}', schrei(f'schrei-{n}'), 0.8)
-schreibe('tod', aufschlag(), 0.92)
+for art in ('schnee', 'eis', 'stein'): schreibe(f'tod-{art}', aufschlag(art), 0.92)
 
 # ---------- Weit weg: Eis knackt, Schnee geht ab. Das Echo der Wände ist mit eingerechnet ----------
 for i in range(4):

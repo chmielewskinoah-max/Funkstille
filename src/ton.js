@@ -11,7 +11,7 @@ const LAUT = {
   eis: 0.42, lawine: 0.5,
 };
 const EIS_ALLE = [16, 42], LAWINE_ALLE = [70, 160]; // Sekunden Pause von/bis
-const DATEIEN = { schritt: 8, stoff: 4, metall: 3, ein: 3, aus: 3, schreck: 2, eis: 4, schrei: 0, tod: 0, rutschen: 0, lawine: 0, flattern: 0 }; // Anzahl, 0 = nur eine ohne Nummer
+const DATEIEN = { schritt: 8, stoff: 4, metall: 3, ein: 3, aus: 3, schreck: 2, eis: 4, schrei: 0, 'tod-schnee': 0, 'tod-eis': 0, 'tod-stein': 0, rutschen: 0, lawine: 0, flattern: 0 }; // Anzahl, 0 = nur eine ohne Nummer
 const FERNES_EIS = [[0.9, -0.4], [0.5, -0.85], [-0.8, -0.6]]; // aus diesen Richtungen (x, z) knackt es
 const TAKT = 0.05; // so oft (Sekunden) werden die Regler nachgestellt
 
@@ -143,10 +143,11 @@ export class Ton {
   }
 
   /** Ende des Sturzes: Schrei und Rutschen brechen ab, dann der dumpfe Schlag */
-  aufschlag() {
+  /** art = worauf sie fällt: 'schnee', 'eis' oder 'stein' */
+  aufschlag(art) {
     if (this.still) return;
     this.verstumme(0.015);
-    this.spiele('tod', { laut: LAUT.tod, ziel: this.ende });
+    this.spiele(`tod-${art}`, { laut: LAUT.tod, ziel: this.ende });
   }
 
   verstumme(traege) {

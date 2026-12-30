@@ -11,7 +11,7 @@
 |---|---|
 | `schritt-1` bis `-8` | `stapfen-1` bis `-8`, tiefer gestimmt, mit leisem Stoß |
 | `schrei` | `schrei-a`, mit Zittern und Echo (`schrei-b` und `-c` liegen zum Tauschen bereit) |
-| `tod` | ganz berechnet |
+| `tod-schnee`, `-eis`, `-stein` | `aufprall-…` (Kenney), `ice-2`, `ice-4`, `stapfen-…` und berechnete Anteile |
 | `stoff-…` | `cloth1` bis `cloth4` |
 | `ein-…`, `aus-…` | berechnetes Rauschen, Klangfarbe aus `breath-3` |
 | `schreck-…` | `gasp-1`, `gasp-2` |
@@ -28,6 +28,6 @@ Alle sind gemeinfrei (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0
 - `schrei-b`: „Girl_Scream“ von tcrocker68 (https://www.freesound.org/people/tcrocker68/sounds/235592/),
   aus der Sammlung https://opengameart.org/content/female-screams
 - `schrei-c`: pushkin (https://www.freesound.org/people/pushkin/sounds/241591/), gleiche Sammlung wie `schrei-b`
-- `cloth…`: Kenney (https://kenney.nl), „RPG Audio“
+- `cloth…`: Kenney (https://kenney.nl), „RPG Audio“; `aufprall-…`: Kenney, „Impact Sounds“
 - `ice-…`, `breath-3`: OpenGameArt (https://opengameart.org); `gasp-…`: Freesound (https://freesound.org), FSD50K.
-  Diese und `cloth…` stammen aus dem npm-Paket `game-sound-effects` 0.2.6, das nur CC0-Klänge sammelt.
+  Diese, `cloth…` und `aufprall-…` stammen aus dem npm-Paket `game-sound-effects` 0.2.6, das nur CC0-Klänge sammelt.
