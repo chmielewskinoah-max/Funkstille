@@ -8,7 +8,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const OBEN = ['index.html', 'manifest.json', 'einstellungen.js', 'texte.js', 'neuigkeiten.js'];
-export const ORDNER = ['src', 'level', 'lib', 'icons', 'figur', 'landschaft'];
+export const ORDNER = ['src', 'level', 'lib', 'icons', 'figur', 'landschaft', 'klang'];
 const ENDUNGEN = /\.(js|json|html|woff2|png|glb|mp3|jpg|webp|bin)$/;
 
 export function baue(wurzel, nurPruefen = false) {

@@ -23,7 +23,7 @@
 - **Maras Kompass:** Sie trägt den kleinen Kompass ihrer Großmutter als Anhänger um den Hals.
 - **Maras Aussehen (nach deinen Bildern):** dunkelbraune Haare, braungrüne Augen, Sommersprossen. Am Berg trägt sie einen orangen Anzug mit Fellkapuze, Skibrille, Rucksack mit Seil und zwei Eispickeln, Klettergurt und Steigeisen. Später ein dunkles Top, eine enge Hose und Wanderschuhe.
 
-### Entwurf: erster Funkspruch (kommt in Schritt 3)
+### Entwurf: erster Funkspruch (kommt in Schritt 3b)
 
 > **Erik:** Mara, hier Basislager. Hörst du mich?
 > **Mara:** Ich höre dich. Ich bin auf dem Grat.

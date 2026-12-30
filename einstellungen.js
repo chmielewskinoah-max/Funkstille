@@ -25,6 +25,14 @@ export const EINSTELLUNGEN = {
   autoAufloesung: { gruppe: 'Grafik', name: 'Schärfe automatisch senken', wert: true,
     hilfe: 'Macht das Bild etwas weicher, wenn es ruckelt.' },
 
+  // ---------- Ton (0 = aus) ----------
+  lautstaerke: { gruppe: 'Ton', name: 'Lautstärke', wert: 0.8, min: 0, max: 1, schritt: 0.05,
+    hilfe: 'Alles zusammen. 0 = Ton aus.' },
+  lautWind: { gruppe: 'Ton', name: 'Wind und Berg', wert: 0.7, min: 0, max: 1, schritt: 0.05,
+    hilfe: 'Sturm, flatternder Stoff, fernes Eis und Lawinen.' },
+  lautMara: { gruppe: 'Ton', name: 'Schritte und Atem', wert: 0.7, min: 0, max: 1, schritt: 0.05,
+    hilfe: 'Alles, was Mara selbst macht.' },
+
   // ---------- Wetter ----------
   sturmstaerke: { gruppe: 'Wetter', name: 'Sturmstärke', wert: 0.55, min: 0, max: 1, schritt: 0.05,
     hilfe: 'Wie stark es weht. Ändert Schnee, Sicht und Schal.' },

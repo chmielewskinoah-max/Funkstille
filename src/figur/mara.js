@@ -7,6 +7,7 @@
 //   aktualisiere(dt, zustand)    bewegt die Figur
 //   neuAnfang()                  nach einem Neustart
 //   beiSchritt = (x, z, blick)   wird bei jedem Fußaufsatz aufgerufen
+//   beiAtem = (ein, puste)       bei jedem Ein- (true) und Ausatmen, puste = wie außer Atem sie ist (0..1)
 import * as THREE from '../../lib/three.module.js';
 import { GLTFLoader } from '../../lib/GLTFLoader.js';
 import { KLEIDUNG } from './kleidung.js';
@@ -89,7 +90,7 @@ export async function ladeMara(kleid) {
   const bewegung = new Bewegung(objekt, knochen, ['haut', 'wimpern', 'zaehne'].map((n) => netze.get(n)));
 
   const figur = {
-    objekt, schal: schal.netz, knochen, bewegung, feld: null, beiSchritt: null,
+    objekt, schal: schal.netz, knochen, bewegung, feld: null, beiSchritt: null, beiAtem: null,
     hand: { links: knochen.handL, rechts: knochen.handR }, // für die Kletterstelle
     get kleid() { return an; },
     /** eins der 3D-Teile, zum Beispiel 'teile_pickel' */
@@ -118,7 +119,7 @@ export async function ladeMara(kleid) {
 
     /** z = { modus, tempo, blick, wind, boden(x, z), schauAuf } */
     aktualisiere(dt, z) {
-      bewegung.beiSchritt = figur.beiSchritt;
+      bewegung.beiSchritt = figur.beiSchritt; bewegung.beiAtem = figur.beiAtem;
       bewegung.aktualisiere(dt, z);
       const { richtung: r, staerke } = z.wind, s = Math.sin(z.blick), c = Math.cos(z.blick);
       stoffe.uWehen.value.set((r.x * c - r.z * s) * (0.15 + staerke), (r.x * s + r.z * c) * (0.15 + staerke), bewegung.zeit);

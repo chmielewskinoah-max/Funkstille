@@ -193,6 +193,8 @@ export class Boden {
   hoehe(x, z) { return this.lies(this.H, x, z); }
   /** 0 = im Schatten der Felsen, 1 = in der Sonne */
   sonneBei(x, z) { return this.lies(this.sonne, x, z); }
+  /** wie frei die Stelle liegt: 1 = offen, kleiner = zwischen Felsen und Wänden */
+  offenBei(x, z) { return this.lies(this.offen, x, z); }
 
   /** Wohin und wie steil es bergauf geht */
   gefaelle(x, z, aus = {}) {

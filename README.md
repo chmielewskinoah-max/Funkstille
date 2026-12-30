@@ -18,7 +18,7 @@ Knopf daneben gelb: **Jetzt aktualisieren**. Ohne Antippen wechselt es beim näc
 
 | Das willst du ändern | Diese Datei |
 |---|---|
-| Sturm, Licht, Kameraabstand, Lauftempo | `einstellungen.js` (oder im Spiel über den Knopf oben rechts) |
+| Lautstärke, Sturm, Licht, Kameraabstand, Lauftempo | `einstellungen.js` (oder im Spiel über den Knopf oben rechts) |
 | Alle Texte im Spiel | `texte.js` |
 | Verlauf des Weges, Wände und Abgründe daneben, große Felsen, Eis an den Wänden, Zelt, Speicherpunkte, Kamerafahrten | `level/level1.js` |
 | Welche Kleidung Mara im Level trägt | `level/level1.js`, Zeile `kleidung` |
@@ -35,6 +35,8 @@ Knopf daneben gelb: **Jetzt aktualisieren**. Ohne Antippen wechselt es beim näc
 | Kamera | `src/kamera.js` |
 | Himmel, Sonne, Nebel, Farbstimmung | `src/welt/atmosphaere.js` |
 | Wind und Schneeflocken | `src/welt/wetter.js` |
+| Ton: Wind, Schritte, Atem, fernes Eis und wie laut alles ist | `src/ton.js` (Zahlen ganz oben) |
+| Die Klangdateien selbst | `klang/`, siehe `werkzeuge/klang/LIESMICH.md` |
 | Gipfel, Bergketten, Berghang gegenüber, Gletscher in der Ferne, Wolkenmeer | `src/welt/kulisse.js` |
 | Form von Gletscherbruch, gefrorenen Wasserfällen und Eiszapfen | `src/welt/eis.js` |
 | Form des Berghangs (Schneewehen, Felsstufen, kleine Brocken) | `src/boden.js` |
@@ -69,4 +71,5 @@ Automatischer Test: `node werkzeuge/test.mjs` (braucht Playwright).
 - **Barlow** und **Barlow Condensed** (Schrift): SIL Open Font License, siehe `lib/schrift/LIZENZ.txt`
 - **Schnee, Felsen, Eis und Berge**: für dieses Spiel ausgerechnet (`werkzeuge/landschaft/`), ohne fremde Bilder oder Modelle.
 - **Mara**: Der Grundkörper kommt von **MakeHuman** und ist gemeinfrei (CC0), siehe `figur/LIZENZ-MakeHuman.txt`. Haare, Kleidung und Ausrüstung sind für dieses Spiel gebaut. Gesichtsform und Gesichtshaut sind nach zwei eigenen, mit ChatGPT erstellten Bildern einer erfundenen Person gemacht.
+- **Klänge**: teils für dieses Spiel berechnet, teils aus gemeinfreien Aufnahmen (CC0) von Kenney, OpenGameArt und Freesound, siehe `werkzeuge/klang/LIESMICH.md`.
 - Landschaft, Schnee und Muster berechnet das Spiel selbst, das App-Symbol ist selbst gezeichnet.

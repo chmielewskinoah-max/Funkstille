@@ -33,7 +33,8 @@ export class Bewegung {
     this.phase = 0; this.gehen = 0; this.zeit = 0; this.falle = 0; this.steig = 0;
     this.lid = 0; this.naechstesBlinzeln = 2;
     this.blickX = this.blickY = 0; this.auge = { x: 0, y: 0, wechsel: 0 };
-    this.beiSchritt = null;
+    this.beiSchritt = null; this.beiAtem = null;
+    this.atemPhase = 0; this.puste = 0; // puste: wie außer Atem sie ist, 0..1
   }
 
   neuAnfang() { this.falle = 0; this.gehen = 0; this.steig = 0; for (const b of this.beine) b.hoch = 0; }
@@ -55,7 +56,7 @@ export class Bewegung {
     return Q2.multiply(dreh(knie - oben)); // Lage des Unterschenkels
   }
 
-  /** z = { modus, tempo, blick, wind, boden(x, z), schauAuf } */
+  /** z = { modus, tempo, blick, wind, boden(x, z), schauAuf }. Meldet jeden Fußaufsatz (beiSchritt) und Atemzug (beiAtem). */
   aktualisiere(dt, z) {
     const zeit = this.zeit += dt, { k, ruhe } = this;
     const faellt = z.modus === 'faellt';
@@ -71,7 +72,11 @@ export class Bewegung {
     const boden = (seite, vor) => klemme(z.boden(o.x + bx * vor + bz * seite, o.z + bz * vor - bx * seite) - o.y, -0.24, 0.24);
     const kraft = z.wind.staerke, wVorn = -(z.wind.richtung.x * bx + z.wind.richtung.z * bz) * kraft, wSeite = (z.wind.richtung.x * bz - z.wind.richtung.z * bx) * kraft;
     if (!faellt) this.steig += ((boden(0, 0.30) - boden(0, -0.30)) / 0.6 - this.steig) * (1 - Math.exp(-dt * 6));
-    const atem = Math.sin(zeit * mische(1.7, 3.1, g)), zittern = Math.sin(zeit * 17) * 0.004 * kraft;
+    // Gehen, vor allem bergauf, bringt sie außer Atem. Im Stehen beruhigt sie sich langsam.
+    this.puste += (Math.min(1, faellt ? 1 : g * (0.62 + Math.max(0, this.steig))) - this.puste) * (1 - Math.exp(-dt / (g > 0.5 || faellt ? 5 : 9)));
+    const vorher = this.atemPhase; this.atemPhase += dt * mische(1.7, 3.5, this.puste);
+    for (const [wo, ein] of [[1.5, true], [0.5, false]]) if (Math.floor(this.atemPhase / Math.PI / 2 - wo / 2) > Math.floor(vorher / Math.PI / 2 - wo / 2)) this.beiAtem?.(ein, this.puste);
+    const atem = Math.sin(this.atemPhase), zittern = Math.sin(zeit * 17) * 0.004 * kraft;
 
     // ---------- Becken und Rücken ----------
     const verlagern = Math.sin(zeit * 0.31) * steht;

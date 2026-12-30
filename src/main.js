@@ -17,6 +17,7 @@ import { SpielKamera } from './kamera.js';
 import { Eingabe } from './eingabe.js';
 import { Menue } from './anzeige/menue.js';
 import { Betrachter } from './anzeige/betrachter.js';
+import { Ton } from './ton.js';
 import { Leistung } from './anzeige/leistung.js';
 import { GRAFIK_MARA, GRAFIK_LANDSCHAFT, schattenGroesse, bergeGrob } from './grafik.js';
 import { starteApp, inSafariStattApp } from './app.js';
@@ -44,6 +45,7 @@ szene.add(mara.objekt, mara.schal);
 const steuerung = new Steuerung(weg, boden);
 const kamera = new SpielKamera(weg, boden);
 const eingabe = new Eingabe($('flaeche'), $('joystick'));
+const ton = new Ton(boden);
 
 // ---------- Spielzustand: 'titel' -> 'spiel' -> 'ende' ----------
 let lage = 'titel';
@@ -59,7 +61,7 @@ const vonVorn = () => {
   zeigeLage('spiel');
 };
 const nachNeustart = () => {
-  figurSetzen(); mara.neuAnfang(); kamera.springe(steuerung);
+  figurSetzen(); mara.neuAnfang(); kamera.springe(steuerung); ton.neustart();
 };
 
 const menue = new Menue($('menue'), {
@@ -80,7 +82,11 @@ $('start').addEventListener('click', losgehen);
 $('nochmal').addEventListener('click', vonVorn);
 
 steuerung.beiNeustart = nachNeustart;
-mara.beiSchritt = (x, z, blick) => spuren.setze(x, z, blick, boden);
+steuerung.beiAbsturz = () => ton.absturz();
+mara.beiSchritt = (x, z, blick) => { spuren.setze(x, z, blick, boden); ton.schritt(x, z, steuerung.tempo, steuerung.ort); };
+mara.beiAtem = (ein, puste) => ton.atem(ein, puste);
+// Safari erlaubt Ton erst nach einer Berührung. Nach einem Anruf weckt ihn die nächste wieder auf.
+for (const art of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(art, () => ton.wecke(werte), { capture: true, passive: true });
 
 // ---------- Hilfen ----------
 const EINSINKEN = 0.03; // Meter: so tief stehen die Stiefel im Schnee
@@ -140,6 +146,8 @@ function schritt(dt) {
   zustand.modus = steuerung.modus; zustand.tempo = menue.offen ? 0 : steuerung.tempo; zustand.blick = steuerung.blick;
   mara.aktualisiere(dt, zustand);
   kamera.aktualisiere(dt, steuerung, spielt ? eingabe : STILL, werte, wetter.wind, lage === 'titel');
+  ton.wechsle(menue.offen ? 'menue' : 'draussen');
+  ton.aktualisiere(dt, werte, wetter.wind, steuerung.ort, kamera.richtung ?? steuerung.blick);
   luft.aktualisiere(dt, werte, wetter.wind, kamera.anker, kamera.kamera);
   U.uFigurSonne.value += (boden.sonneBei(steuerung.ort.x, steuerung.ort.z) - U.uFigurSonne.value) * Math.min(1, dt * 5);
   bild.toneMappingExposure = werte.helligkeit;
@@ -150,7 +158,7 @@ function schleife(jetzt) {
   zuletzt = jetzt;
   if (ms < 1500) leistung.bild(ms); else leistung.pause();
   const dt = Math.min(ms / 1000, 0.05);
-  if (betrachter.offen) { eingabe.aktualisiere(dt); betrachter.aktualisiere(dt); betrachter.zeichne(); return; }
+  if (betrachter.offen) { ton.wechsle('mara'); ton.aktualisiere(dt, werte, wetter.wind, steuerung.ort, 0); eingabe.aktualisiere(dt); betrachter.aktualisiere(dt); betrachter.zeichne(); return; }
   schritt(dt);
   bild.render(szene, kamera.kamera);
 
@@ -163,7 +171,7 @@ function schleife(jetzt) {
   document.body.classList.toggle('controller', eingabe.controller);
 }
 
-document.addEventListener('visibilitychange', () => { zuletzt = 0; leistung.pause(); eingabe.loslassen(); });
+document.addEventListener('visibilitychange', () => { ton.sichtbar(!document.hidden); zuletzt = 0; leistung.pause(); eingabe.loslassen(); });
 
 groesse();
 alteSpuren();
@@ -197,4 +205,4 @@ const app = starteApp({
 $('updateknopf').addEventListener('click', async () => (await app)?.knopf());
 
 // Für automatische Tests
-window.spiel = { steuerung, kamera, wetter, luft, weg, boden, werte, eingabe, menue, bild, leistung, szene, schritt, mara, betrachter, get lage() { return lage; } };
+window.spiel = { steuerung, kamera, wetter, luft, weg, boden, werte, eingabe, menue, bild, leistung, szene, schritt, mara, betrachter, ton, get lage() { return lage; } };

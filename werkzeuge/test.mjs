@@ -1,5 +1,5 @@
 // Automatischer Test: spielt das Spiel in einem unsichtbaren Browser und prüft die wichtigsten Dinge.
-// Start:  node werkzeuge/test.mjs      (braucht Playwright)
+// Start:  node werkzeuge/test.mjs      (braucht Playwright)      nur einzelne Teile:  node werkzeuge/test.mjs Ton App
 import { createRequire } from 'node:module';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -291,6 +291,37 @@ async function teilMara() {
   pruefe('Füße rutschen beim Auftreten nicht', fuss.rutscht < 0.35 && fuss.tief > -0.02 && fuss.hoch < 0.35, `${fuss.rutscht.toFixed(2)} m/s, Höhe ${fuss.tief.toFixed(2)} bis ${fuss.hoch.toFixed(2)} m`);
 }
 
+async function teilTon() {
+  const seite = await neueSeite();
+  pruefe('Ton wartet auf die erste Berührung', await seite.evaluate(() => spiel.ton.ctx === null));
+  await seite.tap('#start');
+  await seite.waitForFunction(() => spiel.ton.ctx?.state === 'running', null, { timeout: 8000 }).catch(() => {});
+  pruefe('Ton startet beim Antippen', await seite.evaluate(() => spiel.ton.ctx?.state) === 'running');
+  const klaenge = await seite.evaluate(async () => { spiel.bild.setAnimationLoop(null); await spiel.ton.fertig; return Object.values(spiel.ton.klang).flat().length; });
+  pruefe('Alle Klangdateien da', klaenge === 30, klaenge);
+  // 1. gehen: Schritte wie Fußspuren, Atem wird stärker   2. Menü: still   3. Absturz   4. Hintergrund
+  const e = await seite.evaluate(async () => {
+    const { ton, schritt, eingabe, steuerung, menue, mara, wetter, werte } = spiel, g = ton.gespielt, lauf = (s) => { for (let i = 0; i < s * 60; i++) schritt(1 / 60); };
+    let fuesse = 0; const bei = mara.beiSchritt; mara.beiSchritt = (...a) => { fuesse++; bei(...a); }; g.schritt = 0;
+    lauf(3); const ruhig = mara.bewegung.puste; eingabe.stick.y = 1; lauf(12); eingabe.stick.y = 0;
+    const aus = { fuesse, schritte: g.schritt, atem: [g.ein, g.aus], puste: [ruhig, mara.bewegung.puste] };
+    lauf(1); menue.oeffne(); const vorher = JSON.stringify(g); lauf(6); aus.menueStill = JSON.stringify(g) === vorher; menue.schliesse(); lauf(0.5);
+    steuerung.abrutschen(1, 0); lauf(2); aus.sturz = [g.schreck, g.rutschen];
+    // Der Wind im Ton folgt dem Wind auf dem Bild
+    const paare = []; for (let i = 0; i < 90; i++) { lauf(1); paare.push([wetter.wind.staerke, ton.v]); }
+    const m = (k) => paare.reduce((s, p) => s + p[k], 0) / paare.length, a = m(0), b = m(1), sum = (f) => paare.reduce((s, p) => s + f(p), 0);
+    aus.folgt = sum((p) => (p[0] - a) * (p[1] - b)) / Math.sqrt(sum((p) => (p[0] - a) ** 2) * sum((p) => (p[1] - b) ** 2));
+    ton.sichtbar(false); await new Promise((r) => setTimeout(r, 300)); aus.hintergrund = ton.ctx.state;
+    return aus;
+  });
+  pruefe('Jeder Fußaufsatz ist zu hören', e.schritte > 20 && e.schritte === e.fuesse, e.schritte);
+  pruefe('Mara atmet ein und aus, beim Gehen stärker', e.atem.every((n) => n > 3) && Math.abs(e.atem[0] - e.atem[1]) <= 1 && e.puste[1] > e.puste[0] + 0.3, e.atem.join('/'));
+  pruefe('Im Menü keine Schritte, kein Atem', e.menueStill);
+  pruefe('Absturz ist zu hören', e.sturz.every((n) => n === 1));
+  pruefe('Wind im Ton folgt den Böen im Bild', e.folgt > 0.5, e.folgt.toFixed(2));
+  pruefe('App im Hintergrund: Ton hält an', e.hintergrund === 'suspended', e.hintergrund);
+}
+
 async function teilApp() {
   const wurzel = fileURLToPath(new URL('..', import.meta.url));
   pruefe('App-Dateiliste ist aktuell (sonst: node werkzeuge/app-bauen.mjs)', baue(wurzel, true).aktuell);
@@ -341,7 +372,8 @@ async function teilApp() {
 
 try {
   const t0 = Date.now(), dauer = {};
-  await Promise.all([teilBeruehrung, teilWeg, teilKamera, teilSturz, teilMara, teilApp].map((f) => f().then(() => { dauer[f.name.slice(4)] = Math.round((Date.now() - t0) / 1000); })));
+  const nur = process.argv.slice(2), alle = [teilBeruehrung, teilWeg, teilKamera, teilSturz, teilMara, teilTon, teilApp];
+  await Promise.all(alle.filter((f) => !nur.length || nur.includes(f.name.slice(4))).map((f) => f().then(() => { dauer[f.name.slice(4)] = Math.round((Date.now() - t0) / 1000); })));
   console.log('Sekunden:', JSON.stringify(dauer));
   pruefe('Keine Fehlermeldungen', meldungen.length === 0, meldungen.join(' | ').slice(0, 600));
 } catch (e) { pruefe('Test lief durch', false, e.message); }
