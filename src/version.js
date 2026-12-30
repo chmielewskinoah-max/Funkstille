@@ -1,4 +1,4 @@
 // Wird automatisch geschrieben von werkzeuge/app-bauen.mjs
-export const VERSION = 'c0174a6';
-export const NUMMER = '1.18';
-export const NEUES = 'Neues Zelt, Lagerfeuer';
+export const VERSION = '6925b4f';
+export const NUMMER = '1.19';
+export const NEUES = 'Kessel entfernt';

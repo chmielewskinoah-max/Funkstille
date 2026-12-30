@@ -1,8 +1,8 @@
 // Macht das Spiel zur App: speichert alle Dateien auf dem Gerät, damit es auch ohne Internet läuft.
 // Die Liste unten wird automatisch geschrieben:  node werkzeuge/app-bauen.mjs
 /* LISTE-ANFANG */
-const VERSION = 'c0174a6';
-const INFO = { nummer: '1.18', neues: 'Neues Zelt, Lagerfeuer' };
+const VERSION = '6925b4f';
+const INFO = { nummer: '1.19', neues: 'Kessel entfernt' };
 const DATEIEN = {
   'einstellungen.js': '7d9b20b59e33',
   'figur/auge.webp': '163ea68c0d21',
@@ -85,7 +85,7 @@ const DATEIEN = {
   'lib/three.core.js': '613e370f7663',
   'lib/three.module.js': '104f56145899',
   'manifest.json': '7f25fa2550cb',
-  'neuigkeiten.js': '9424a9f90f76',
+  'neuigkeiten.js': '03c75fec423a',
   'src/anzeige/betrachter.js': '266ff299b4bf',
   'src/anzeige/leistung.js': '806a4f1666ef',
   'src/anzeige/menue.js': 'cfd3d2fcdcdb',
@@ -113,9 +113,9 @@ const DATEIEN = {
   'src/welt/rauschen.js': '6faf5c320c6a',
   'src/welt/spuren.js': 'b9bebe08d002',
   'src/welt/wetter.js': 'f2fc12d2251b',
-  'src/welt/zelt.js': '1c4cc35e53ed',
+  'src/welt/zelt.js': 'c16e811a22d3',
   'texte.js': 'adf9b55c102e',
-  'src/version.js': 'bedaa9deb943',
+  'src/version.js': 'f33d2dd4359c',
 };
 /* LISTE-ENDE */
 

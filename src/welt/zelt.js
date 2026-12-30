@@ -242,14 +242,11 @@ export function erstelleZelt(boden, { drehung, lagerfeuer = true }) {
   // Eispickel im Schnee
   stab(stelle(1.22, -1.30, -0.12), stelle(1.25, -1.27, 0.56), 0.017, metall);
   netz(new THREE.BoxGeometry(0.30, 0.035, 0.03), griff, { ort: stelle(1.25, -1.27, 0.57), dreh: [0, 0.3, -0.08] });
-  // Kiste mit Kocher und Topf
+  // Alukiste
   const k = stelle(-1.18, -1.50, 0.12);
   netz(new THREE.BoxGeometry(0.50, 0.28, 0.34), material({ color: 0x59636f }, { staub: 0.55 }), { ort: k, dreh: [0, 0.5, 0] });
   netz(new THREE.BoxGeometry(0.53, 0.05, 0.37), metall, { ort: k.clone().add(V(0, 0.16, 0)), dreh: [0, 0.5, 0] });
   for (const s of [-1, 1]) netz(new THREE.BoxGeometry(0.05, 0.09, 0.02), griff, { ort: k.clone().add(V(s * 0.13 - 0.085, 0.10, -0.15 + s * 0.07)), dreh: [0, 0.5, 0] });
-  stab(k.clone().add(V(0.05, 0.18, 0)), k.clone().add(V(0.05, 0.25, 0)), 0.035, griff);
-  netz(new THREE.CylinderGeometry(0.095, 0.085, 0.11, 16), metall, { ort: k.clone().add(V(0.05, 0.31, 0)) });
-  netz(new THREE.TorusGeometry(0.07, 0.006, 6, 16, Math.PI), griff, { ort: k.clone().add(V(0.05, 0.36, 0)) });
   // Aufgeschossenes Seil
   for (let i = 0; i < 6; i++) netz(new THREE.TorusGeometry(0.19 - i * 0.008, 0.017, 6, 30), material({ color: i % 2 ? 0x2f6f8f : 0x3c86a8 }, { staub: 0.3 }),
     { ort: stelle(-1.45 + (rauschen(i, 3) - 0.5) * 0.06, -0.85 + (rauschen(i, 9) - 0.5) * 0.06, 0.03 + i * 0.022), dreh: [Math.PI / 2 + (rauschen(i, 5) - 0.5) * 0.25, 0, 0], schatten: false });
