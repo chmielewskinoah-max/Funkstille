@@ -324,7 +324,7 @@ export function erstelleZelt(boden, { drehung, lagerfeuer = true }, felsen) {
   wehe.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); wehe.setIndex(index); wehe.computeVertexNormals();
   { const n = wehe.attributes.normal, v = V(); hangN.forEach((h, i) => { v.fromBufferAttribute(n, i).lerp(h, 1 - ausUm[i]).normalize(); n.setXYZ(i, v.x, v.y, v.z); }); }
   wehe.setAttribute('licht', new THREE.Float32BufferAttribute(licht, 2));
-  const weheNetz = new THREE.Mesh(wehe, mitAtmosphaere(new THREE.MeshLambertMaterial(), { art: 'hang', licht: true, ultra: boden.ultra })); weheNetz.receiveShadow = true; gruppe.add(weheNetz);
+  const weheNetz = new THREE.Mesh(wehe, mitAtmosphaere(new THREE.MeshLambertMaterial(), { art: 'hang', licht: true })); weheNetz.receiveShadow = true; gruppe.add(weheNetz);
 
   // ---------- Packtasche ----------
   {

@@ -19,9 +19,8 @@ Gebraucht wird Python mit `numpy scipy pillow numba scikit-image xatlas fast-sim
 - **Sturm, Böen, Bodentreiben:** `src/welt/wetter.js`.
 - **Farben, wie viel Schnee auf den Felsen liegt, Glitzern:** `src/welt/oberflaeche.js`.
 - **Wo welcher Felsen steht:** `level/level1.js`.
-- **Zwei Ausführungen:** Bis „Hoch“ (Menü → Grafik → Landschaft) gilt die schlichtere Landschaft. „Ultra“ hat viel mehr Felsen, feinere Oberflächen und eine geformte Schneekante. Welche Stufe was bekommt, steht in `src/grafik.js` (`ultra`). In den Oberflächen (`src/welt/oberflaeche.js`) steht das Zusätzliche zwischen `#ifdef ULTRA` und `#endif`.
-- **Blöcke in den Wänden und Geröll (nur Ultra):** entstehen von selbst in `src/boden.js` (`setzeWandfelsen`, `setzeGeroell`).
-- **Kante zum Abgrund:** wie früh der Schnee nachgibt, steht in `src/boden.js` (`KANTE`), im Menü heißt der Regler „Absturzgefahr“. Die überwehte Schneelippe (nur Ultra) und die wegbrechenden Brocken: `src/welt/kante.js`. Die Lippe ist Teil der Schneedecke, kein eigenes Teil obendrauf. Darum gibt es keine Naht.
+- **Ultra** (Menü → Grafik → Landschaft): gleiche Landschaft wie „Hoch“, aber feinere Oberflächen. In `src/welt/oberflaeche.js` steht das Zusätzliche zwischen `#ifdef ULTRA` und `#endif`.
+- **Kante zum Abgrund:** wie früh der Schnee nachgibt, steht in `src/boden.js` (`KANTE`), im Menü heißt der Regler „Absturzgefahr“. Die wegbrechenden Brocken: `src/welt/kante.js`.
 - **Fußspuren:** `src/welt/spuren.js` (`TIEFE` ganz oben).
 
 Danach wie immer `node werkzeuge/app-bauen.mjs` und `node werkzeuge/test.mjs`.

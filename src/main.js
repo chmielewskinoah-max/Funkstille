@@ -5,11 +5,11 @@ import { LEVEL1 } from '../level/level1.js';
 import { werte, beiAenderung } from './speicher.js';
 import { Weg } from './weg.js';
 import { Boden } from './boden.js';
-import { Atmosphaere, U, sonnenRichtung } from './welt/atmosphaere.js';
+import { Atmosphaere, U, setzeUltra, sonnenRichtung } from './welt/atmosphaere.js';
 import { Wetter } from './welt/wetter.js';
 import { Spuren } from './welt/spuren.js';
 import { Brocken } from './welt/kante.js';
-import { erstelleGelaende, zeigeSteine } from './welt/gelaende.js';
+import { erstelleGelaende } from './welt/gelaende.js';
 import { ladeLandschaft } from './welt/oberflaeche.js';
 import { erstelleKulisse } from './welt/kulisse.js';
 import { ladeMara } from './figur/mara.js';
@@ -39,20 +39,8 @@ const luft = new Atmosphaere(szene);
 const wetter = new Wetter(szene);
 const bilder = await landschaft, kulisse = erstelleKulisse(bilder);
 szene.add(kulisse);
-// Die Landschaft gibt es in zwei Ausführungen: normal und „Ultra“. Gebaut wird nur, was gebraucht wird; einmal gebaut, bleibt sie im Speicher.
-const ausfuehrungen = {};
-let boden, gelaende;
-function waehleLandschaft() {
-  const ultra = GRAFIK_LANDSCHAFT.ultra[werte.grafikLandschaft];
-  if (boden?.ultra === ultra) return false;
-  if (!ausfuehrungen[ultra]) { const b = new Boden(weg, LEVEL1, sonnenRichtung, ultra); ausfuehrungen[ultra] = { b, g: erstelleGelaende(b, weg, LEVEL1, bilder) }; }
-  if (gelaende) szene.remove(gelaende);
-  ({ b: boden, g: gelaende } = ausfuehrungen[ultra]);
-  szene.add(gelaende);
-  U.uUltra.value = ultra ? 1 : 0; U.uHoehen.value = gelaende.userData.schnee.karte; U.uHoehenFeld.value.copy(gelaende.userData.schnee.feld);
-  return true;
-}
-waehleLandschaft();
+const boden = new Boden(weg, LEVEL1, sonnenRichtung);
+szene.add(erstelleGelaende(boden, weg, LEVEL1, bilder));
 const spuren = new Spuren(szene), brocken = new Brocken(szene);
 const mara = await ladeMara(LEVEL1.kleidung);
 szene.add(mara.objekt, mara.schal);
@@ -104,7 +92,7 @@ for (const art of ['pointerup', 'touchend', 'click', 'keydown']) addEventListene
 
 // ---------- Hilfen ----------
 const EINSINKEN = 0.03; // Meter: so tief stehen die Stiefel im Schnee
-const hoeheBei = (x, z) => boden.schnee(x, z) - EINSINKEN;
+const hoeheBei = (x, z) => boden.hoehe(x, z) - EINSINKEN;
 /** Spuren, die zeigen, woher Mara gekommen ist */
 function alteSpuren() {
   spuren.leeren();
@@ -130,7 +118,7 @@ new ResizeObserver(groesse).observe($('bild'));
 beiAenderung((k) => { if (!k || k === 'aufloesung' || k === 'autoAufloesung') groesse(); });
 
 function grafik() {
-  if (waehleLandschaft()) { steuerung.boden = kamera.boden = ton.boden = boden; steuerung.ort.y = steuerung.modus === 'geht' ? boden.schnee(steuerung.ort.x, steuerung.ort.z) : steuerung.ort.y; alteSpuren(); }
+  setzeUltra(GRAFIK_LANDSCHAFT.ultra[werte.grafikLandschaft]);
   const m = werte.grafikMara, l = werte.grafikLandschaft, L = GRAFIK_LANDSCHAFT;
   mara.grafik(m); schattenGroesse(betrachter.haupt, GRAFIK_MARA.studioSchatten[m]);
   wetter.grafik(L.flocken[l], L.schwaden[l]); schattenGroesse(luft.sonne, L.schatten[l]); U.uFeinBis.value = L.feinBis[l];
@@ -163,7 +151,6 @@ function schritt(dt) {
   ton.wechsle(menue.offen ? 'menue' : 'draussen');
   ton.aktualisiere(dt, werte, wetter.wind, steuerung.ort, kamera.richtung ?? steuerung.blick);
   luft.aktualisiere(dt, werte, wetter.wind, kamera.anker, kamera.kamera);
-  zeigeSteine(gelaende, kamera.kamera.position, GRAFIK_LANDSCHAFT.steineBis[werte.grafikLandschaft]);
   U.uFigurSonne.value += (boden.sonneBei(steuerung.ort.x, steuerung.ort.z) - U.uFigurSonne.value) * Math.min(1, dt * 5);
   bild.toneMappingExposure = werte.helligkeit;
 }
@@ -220,4 +207,4 @@ const app = starteApp({
 $('updateknopf').addEventListener('click', async () => (await app)?.knopf());
 
 // Für automatische Tests
-window.spiel = { steuerung, kamera, wetter, luft, weg, get boden() { return boden; }, werte, eingabe, menue, bild, leistung, szene, schritt, mara, betrachter, ton, get lage() { return lage; } };
+window.spiel = { steuerung, kamera, wetter, luft, weg, boden, werte, eingabe, menue, bild, leistung, szene, schritt, mara, betrachter, ton, get lage() { return lage; } };

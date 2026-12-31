@@ -37,8 +37,17 @@ export const U = {
   uFeinBis: { value: 1e6 },    // Grafikstufe: so weit weg haben Fels und Eis feine Körnung
   uFigurSonne: { value: 1 },
   uFigurStaub: { value: 1 },   // Schnee auf Maras Kleidung: 0 = keiner
-  uHoehen: { value: null }, uHoehenFeld: { value: new THREE.Vector4() }, uUltra: { value: 0 }, // Schneehöhe am Weg, für den Fuß der Felsen
+  uHoehen: { value: null }, uHoehenFeld: { value: new THREE.Vector4() }, // Schneehöhe am Weg, für den Fuß der Felsen
+  uUltra: { value: 0 },
 };
+
+// Grafikstufe „Ultra“: gleiche Landschaft, aber feinere Oberflächen (in oberflaeche.js zwischen #ifdef ULTRA und #endif)
+const ultra = { an: false, materialien: [] };
+export function setzeUltra(an) {
+  if (ultra.an === an) return;
+  ultra.an = an; U.uUltra.value = an ? 1 : 0;
+  for (const m of ultra.materialien) m.needsUpdate = true;
+}
 
 /** Gemeinsamer Baustein: Farbe der Luft in eine Richtung + Nebel */
 export const LUFT = /* glsl */`
@@ -107,14 +116,13 @@ const FIGUR = /* glsl */`
 /**
  * Rüstet ein Material mit Nebel und Oberfläche aus.
  * art: 'hang' | 'block' (Schnee und Fels am Weg) | 'berg' (ferne Berge) | 'eis' | 'eisfall' | 'eisblock' | 'figur' | null; siehe oberflaeche.js
- * ultra: die aufwendigere Oberfläche der Grafikstufe „Ultra“ (in oberflaeche.js mit #ifdef ULTRA)
  * stueck: eigene Zusätze eines Materials (siehe src/figur/stoffe.js): { name, saum, staubOrt, uniforms, punktKopf, form, punkt, kopf, oberflaeche, lichtArt, licht, ende }
  */
-export function mitAtmosphaere(material, { art = null, nebelMax = 1, mass = 0.1, staub = 0.8, licht = false, blatt = null, festesLicht = null, stueck = null, ultra = false } = {}) {
+export function mitAtmosphaere(material, { art = null, nebelMax = 1, mass = 0.1, staub = 0.8, licht = false, blatt = null, festesLicht = null, stueck = null } = {}) {
   const eigene = {
     uNebelMax: { value: nebelMax }, uMass: { value: mass }, uStaub: { value: staub },
   };
-  const felsLicht = art === 'block', berg = art === 'berg', eisblock = art === 'eisblock', eis = eisblock || art === 'eis' || art === 'eisfall', bilder = felsLicht || eisblock, nah = art === 'hang' || bilder || berg || eis;
+  const fein = art === 'hang' || art === 'block', felsLicht = art === 'block', berg = art === 'berg', eisblock = art === 'eisblock', eis = eisblock || art === 'eis' || art === 'eisfall', bilder = felsLicht || eisblock, nah = art === 'hang' || bilder || berg || eis;
   if (nah) Object.assign(eigene, L);
   if (blatt) Object.assign(eigene, { uBlockRichtung: { value: blatt.richtung }, uBlockTon: { value: blatt.ton }, uBlockKorn: { value: blatt.korn } });
   material.fog = false;
@@ -123,7 +131,7 @@ export function mitAtmosphaere(material, { art = null, nebelMax = 1, mass = 0.1,
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWeltOrt; varying vec3 vLicht; ${stueck?.punktKopf ?? ''}
-        ${licht ? 'attribute vec3 licht;' : ''}${felsLicht ? 'attribute float felsSonne; uniform highp sampler2D uHoehen; uniform vec4 uHoehenFeld;' : ''}${eisblock ? 'attribute vec4 eisLicht; varying float vBlockTon, vBlockTonHell;' : ''}${bilder || berg || eis ? 'varying vec2 vBlockUv; varying mat3 vDreh;' : ''}`)
+        ${licht ? 'attribute vec2 licht;' : ''}${felsLicht ? 'attribute float felsSonne; uniform highp sampler2D uHoehen; uniform vec4 uHoehenFeld;' : ''}${eisblock ? 'attribute vec4 eisLicht; varying float vBlockTon, vBlockTonHell;' : ''}${bilder || berg || eis ? 'varying vec2 vBlockUv; varying mat3 vDreh;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${stueck?.form ?? ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 weltO = vec4(transformed, 1.0);
@@ -131,14 +139,6 @@ export function mitAtmosphaere(material, { art = null, nebelMax = 1, mass = 0.1,
           weltO = instanceMatrix * weltO;
         #endif
         vWeltOrt = (modelMatrix * weltO).xyz;
-        ${felsLicht && ultra ? `if (position.y < -1.3) { // unterster Rand: reicht am Hang bis in den Schnee hinunter
-          vec2 hu = (vWeltOrt.xz - uHoehenFeld.xy) * uHoehenFeld.zw;
-          float unten = textureLod(uHoehen, hu, 0.0).r - 0.3;
-          if (abs(hu.x - 0.5) < 0.5 && abs(hu.y - 0.5) < 0.5 && vWeltOrt.y > unten) {
-            vWeltOrt.y = max(unten, vWeltOrt.y - length(instanceMatrix[0].xyz) * 1.3);
-            mvPosition = viewMatrix * vec4(vWeltOrt, 1.0); gl_Position = projectionMatrix * mvPosition;
-          }
-        }` : ''}
         ${art === 'eisfall' ? 'vBlockUv = uv;' : ''}${bilder ? `vBlockUv = uv; mat3 dm = mat3(instanceMatrix); // dreht die Richtungen aus dem Bild mit dem Felsen mit
           vDreh = mat3(dm[0] / dot(dm[0], dm[0]), dm[1] / dot(dm[1], dm[1]), dm[2] / dot(dm[2], dm[2])) * length(dm[0]);` : ''}
         ${berg ? `vBlockUv = uv; mat3 dm = mat3(modelMatrix);
@@ -147,7 +147,7 @@ export function mitAtmosphaere(material, { art = null, nebelMax = 1, mass = 0.1,
           #endif
           vDreh = mat3(dm[0] / dot(dm[0], dm[0]), dm[1] / dot(dm[1], dm[1]), dm[2] / dot(dm[2], dm[2])) * length(dm[0]);` : ''}
         ${eisblock ? 'vBlockTon = eisLicht.w; vBlockTonHell = eisLicht.z;' : ''}
-        vLicht = ${eisblock ? 'vec3(mix(eisLicht.y, eisLicht.x, smoothstep(-0.6, 0.8, position.y)), mix(0.30, 1.0, smoothstep(-0.9, 0.65, position.y)), position.y)' : licht ? 'licht' : felsLicht ? 'vec3(felsSonne, 0.55 + 0.45 * smoothstep(-0.1, 0.5, position.y), position.y)' : 'vec3(1.0)'};
+        vLicht = ${eisblock ? 'vec3(mix(eisLicht.y, eisLicht.x, smoothstep(-0.6, 0.8, position.y)), mix(0.30, 1.0, smoothstep(-0.9, 0.65, position.y)), position.y)' : licht ? 'vec3(licht, 0.0)' : felsLicht ? 'vec3(felsSonne, 0.55 + 0.45 * smoothstep(-0.1, 0.5, position.y), position.y)' : 'vec3(1.0)'};
         ${stueck?.punkt ?? ''}`);
     const oberflaeche = (stueck?.oberflaeche ?? '') + (art === 'figur' ? FIGUR : felsLicht ? BLOCK : eisblock ? EISBLOCK : eis ? EIS : berg ? BERG : nah ? HANG : '');
     const rand = art === 'figur' ? /* glsl */`
@@ -155,7 +155,7 @@ export function mitAtmosphaere(material, { art = null, nebelMax = 1, mass = 0.1,
       outgoingLight += luftFarbe(normalize(vWeltOrt - cameraPosition)) * saum * ${(stueck?.saum ?? 0.28).toFixed(2)};` : '';
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        ${eis ? '#define EIS' : ''}${ultra ? '#define ULTRA' : ''}
+        ${eis ? '#define EIS' : ''}${fein && ultra.an ? '#define ULTRA' : ''}
         ${art === 'hang' ? '#define TREIBEN' : ''}
         ${art === 'eisfall' ? '#define FALL' : ''}
         ${felsLicht ? 'uniform highp sampler2D uHoehen; uniform vec4 uHoehenFeld;' : ''}${eisblock ? 'varying float vBlockTon, vBlockTonHell;' : art === 'eisfall' ? 'varying vec2 vBlockUv;' : ''}
@@ -182,7 +182,8 @@ export function mitAtmosphaere(material, { art = null, nebelMax = 1, mass = 0.1,
         #include <opaque_fragment>
         gl_FragColor.rgb = mitNebel(gl_FragColor.rgb, vWeltOrt, cameraPosition, uNebelMax);`);
   };
-  material.customProgramCacheKey = () => `funk-${art}-${licht}-${festesLicht}-${stueck?.name}-${ultra}`;
+  material.customProgramCacheKey = () => `funk-${art}-${licht}-${festesLicht}-${stueck?.name}-${fein && ultra.an}`;
+  if (fein) ultra.materialien.push(material);
   return material;
 }
 

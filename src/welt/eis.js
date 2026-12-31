@@ -248,26 +248,3 @@ function eiszapfen(stellen, material) {
   const netz = new THREE.Mesh(geo, material); netz.name = 'eiszapfen'; netz.receiveShadow = true;
   return netz;
 }
-
-/** Eiszapfen unter den überhängenden Kanten der Felsen am Weg */
-export function eiszapfenAnFelsen(felsen, boden) {
-  const m = new THREE.Matrix4(), v = new THREE.Vector3(), lippen = [], eis = eisMaterial('eisfall', 0.13); let nr = 0;
-  eis.color.setRGB(1.75, 1.55, 1.42); // dünne Zapfen sind heller als dickes Eis
-  felsen.traverse((netz) => {
-    if (!netz.isInstancedMesh) return;
-    for (let i = 0; i < netz.count; i++) {
-      netz.getMatrixAt(i, m); nr++;
-      const g = m.getMaxScaleOnAxis(), x = m.elements[12], z = m.elements[14];
-      if (g < 0.9 || x < boden.nah.x0 - 12 || x > boden.nah.x1 + 12) continue;
-      const sonne = boden.sonneAn(x, m.elements[13] + g * 0.5, z) * 0.8;
-      lippenVon(netz.geometry).forEach(({ a, b, n }, k) => {
-        if (rauschen(nr * 3.3, Math.floor(k / 3) * 1.9) < 0.42) return;              // nicht an jeder Kante
-        const p = a.clone().applyMatrix4(m), q = b.clone().applyMatrix4(m);
-        if (Math.min(p.y, q.y) - boden.hoehe(p.x, p.z) < 1.1 || v.copy(n).transformDirection(m).y < -0.2) return;
-        lippen.push({ a: p, b: q, sonne, nr: nr * 31 + k });
-      });
-    }
-  });
-  const stellen = zapfenStellen(lippen, 5.5).filter((s) => { s.lang = Math.min(s.lang * 0.42, (s.y - boden.hoehe(s.x, s.z)) * 0.7); return s.lang > 0.05; });
-  return eiszapfen(stellen, eis);
-}

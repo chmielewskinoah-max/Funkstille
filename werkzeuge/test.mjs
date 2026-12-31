@@ -31,11 +31,10 @@ async function neueSeite() {
   await seite.waitForFunction(() => window.spiel, null, { timeout: 30000 });
   return seite;
 }
-const anhalten = (seite, ultra = false) => seite.evaluate((u) => { spiel.bild.setAnimationLoop(null); document.getElementById('start').click(); if (u) document.querySelector('#wert-grafikLandschaft button:last-child').click(); }, ultra);
+const anhalten = (seite) => seite.evaluate(() => { spiel.bild.setAnimationLoop(null); document.getElementById('start').click(); });
 
 let fehler = 0;
 const pruefe = (name, ok, mehr = '') => { console.log(`${ok ? 'OK    ' : 'FEHLER'}  ${name}${mehr !== '' ? `  (${mehr})` : ''}`); if (!ok) fehler++; };
-const pruefeMit = (ultra) => (name, ...rest) => pruefe(ultra ? `Ultra: ${name}` : name, ...rest);
 
 async function teilBeruehrung() {
   const seite = await neueSeite();
@@ -67,9 +66,10 @@ async function teilBeruehrung() {
   const s1 = await stufe('grafikMara'), sH = await stufe('grafikMara', 'Hoch'), sN = await stufe('grafikMara', 'Niedrig');
   pruefe('Grafik Mara: 3 Stufen, weniger Pelz, Gesicht bleibt gleich', s1.m === 1 && s1.l === 1 && sH.m === 2 && sN.m === 0 && sN.pelz < s1.pelz && s1.pelz < sH.pelz && sN.haut === sH.haut);
   const lH = await stufe('grafikLandschaft', 'Hoch'), lN = await stufe('grafikLandschaft', 'Niedrig');
-  const steine = () => seite.evaluate(() => { let n = 0; spiel.szene.traverse((o) => { if (o.name === 'felsen') n += o.count; }); return { n, ultra: spiel.boden.ultra, gleich: spiel.steuerung.boden === spiel.boden && spiel.kamera.boden === spiel.boden }; });
-  const nNiedrig = await steine(); await stufe('grafikLandschaft', 'Hoch'); const nHoch = await steine(); await stufe('grafikLandschaft', 'Ultra'); const nUltra = await steine(); await stufe('grafikLandschaft', 'Niedrig'); const nZurueck = await steine();
-  pruefe('Ultra hat eine eigene Landschaft, alle anderen Stufen teilen sich eine', nHoch.n === nNiedrig.n && nZurueck.n === nHoch.n && !nHoch.ultra && nUltra.ultra && nUltra.n > nHoch.n * 1.5 && [nNiedrig, nHoch, nUltra, nZurueck].every((x) => x.gleich), `${nHoch.n} und ${nUltra.n} Felsen`);
+  // Ultra: gleiche Landschaft, nur feiner gezeichnet
+  const bau = () => seite.evaluate(() => { const l = []; spiel.szene.traverse((o) => { if (o.isMesh && ['felsen', 'hang', 'zelt'].includes(o.name)) l.push(`${o.name}${o.count ?? ''}/${o.geometry.index?.count}`); }); let ultra = 0; spiel.bild.compile(spiel.szene, spiel.kamera.kamera); for (const p of spiel.bild.info.programs) if (/#define ULTRA/.test(spiel.bild.getContext().getShaderSource(p.fragmentShader))) ultra++; return { bau: l.join(), ultra }; });
+  await stufe('grafikLandschaft', 'Hoch'); const bHoch = await bau(); await stufe('grafikLandschaft', 'Ultra'); const bUltra = await bau(); await stufe('grafikLandschaft', 'Niedrig');
+  pruefe('Ultra hat dieselbe Landschaft wie Hoch, aber feinere Oberflächen', bHoch.bau === bUltra.bau && bHoch.bau.length > 50 && bHoch.ultra === 0 && bUltra.ultra >= 2, `${bUltra.ultra} feinere Oberflächen`);
   pruefe('Grafik Landschaft: Stufen ändern Schnee und Schatten, Mara nicht', lN.flocken < lH.flocken && lN.schatten < lH.schatten && lN.pelz === lH.pelz && lN.m === 0);
   await seite.reload(); await seite.waitForFunction(() => window.spiel);
   pruefe('Grafikstufen bleiben nach dem Neuladen', await seite.evaluate(() => spiel.werte.grafikMara === 0 && spiel.werte.grafikLandschaft === 0));
@@ -79,10 +79,8 @@ async function teilBeruehrung() {
 }
 
 // Zeitraffer: Schritte von Hand ausführen
-// Die Landschaft gibt es in zwei Ausführungen (bis „Hoch“ und „Ultra“). Weg und Sturz müssen in beiden stimmen
-const teilUltraWeg = () => teilWeg(true), teilUltraSturz = () => teilSturz(true);
-async function teilWeg(ultra) {
-  const seite = await neueSeite(); await anhalten(seite, ultra); const pruefe = pruefeMit(ultra);
+async function teilWeg() {
+  const seite = await neueSeite(); await anhalten(seite);
   const lauf = await seite.evaluate(() => {
     const { steuerung: s, kamera: k, eingabe: e, werte: w, schritt, weg } = spiel;
     const aus = {};
@@ -150,8 +148,8 @@ async function teilKamera() {
   pruefe('Bild füllt als App auf dem iPad auch den unteren Rand', !falsch.some(Boolean), falsch.filter(Boolean).join(' | '));
 }
 
-async function teilSturz(ultra) {
-  const seite = await neueSeite(); await anhalten(seite, ultra); const pruefe = pruefeMit(ultra);
+async function teilSturz() {
+  const seite = await neueSeite(); await anhalten(seite);
   const sturz = await seite.evaluate(() => {
     const { steuerung: s, kamera: k, eingabe: e, schritt, weg } = spiel, aus = [];
     // [Meter nach dem Start, Richtung]: rechts ins Tal, am Übergang auf beiden Seiten
@@ -212,22 +210,6 @@ async function teilSturz(ultra) {
   });
   pruefe('Felsen haben überall eine Lichtrichtung (sonst schwarze Dreiecke)', stein.leer === 0, `${stein.leer} Ecken ohne`);
   pruefe('Umriss der Felsen passt zum sichtbaren Stein, Weg ist frei', stein.geprueft > 200 && !stein.aus.length && stein.imWeg > 1.2, `${stein.geprueft} Richtungen, ${stein.imWeg.toFixed(1)} m Platz ${stein.aus.slice(0, 5).join(' ')}`);
-
-  if (ultra) { // Die Kante ist Teil der Schneedecke: kein Spalt, kein aufgelegter Streifen
-    const naht = await seite.evaluate(() => {
-      const { szene, boden } = spiel, rand = new Map(); let dreiecke = 0;
-      szene.traverse((o) => {
-        if (o.name !== 'hang' && o.name !== 'kante') return;
-        const a = o.geometry.attributes.position.array, idx = o.geometry.index.array, ort = (n) => [0, 1, 2].map((c) => Math.round(a[n * 3 + c] * 1e4)).join(); if (o.name === 'kante') dreiecke += idx.length / 3;
-        for (let i = 0; i < idx.length; i += 3) for (let k = 0; k < 3; k++) { const u = ort(idx[i + k]), v = ort(idx[i + (k + 1) % 3]), hin = `${u}|${v}`, her = `${v}|${u}`; if (rand.has(her)) rand.delete(her); else rand.set(hin, 1); }
-      });
-      const { X, Z } = boden, innen = [...rand.keys()].filter((k) => { const [x, , z] = k.split('|')[0].split(',').map((n) => n / 1e4); return x > X[1] && x < X[X.length - 2] && z > Z[1] && z < Z[Z.length - 2]; });
-      const ab = []; szene.traverse((o) => { if (o.name !== 'kante') return; const a = o.geometry.attributes.position; for (const n of new Set(o.geometry.index.array)) { const x = a.getX(n), z = a.getZ(n); if (boden.abgrund(x, z) < 0.4) ab.push(Math.abs(a.getY(n) - boden.schnee(x, z))); } });
-      return { offen: innen.length, wo: innen.slice(0, 3), dreiecke, zahl: ab.length, fast: ab.sort((u, v) => u - v)[Math.floor(ab.length * 0.99)], tief: ab.at(-1) };
-    });
-    pruefe('Schneekante ist überall mit der Schneedecke verbunden', naht.offen === 0 && naht.dreiecke > 10000, `${naht.dreiecke} Dreiecke, ${naht.offen} offene Ränder ${naht.wo.join(' ')}`);
-    pruefe('Stiefel und Spuren liegen an der Kante auf dem Schnee', naht.zahl > 1000 && naht.fast < 0.05 && naht.tief < 0.2, `99 von 100 Stellen höchstens ${(naht.fast * 100).toFixed(1)} cm daneben, schlechteste ${(naht.tief * 100).toFixed(0)} cm`);
-  }
 
   const blende = await seite.evaluate(() => {
     const { steuerung: s, kamera: k, eingabe: e, schritt, menue } = spiel, weiss = () => document.getElementById('blende').classList.contains('zu');
@@ -320,6 +302,17 @@ async function teilMara() {
     }
     return { rutscht, tief, hoch };
   });
+  // Kein Bein darf beim Gehen ruckartig nachspringen (gemessen am Knie, bei jedem Tempo)
+  const ruck = await seite.evaluate(() => {
+    const { mara: m } = spiel, V = spiel.kamera.kamera.position.constructor, dt = 1 / 60, wo = (n) => m.knochen[n].getWorldPosition(new V()), aus = {};
+    for (const tempo of [0.6, 1.2, 1.8, 2.6]) {
+      const z = { modus: 'geht', tempo, blick: 0, wind: { staerke: 0, tempo: 0, richtung: new V(1, 0, 0) }, boden: () => 0 }, knie = []; m.objekt.position.set(0, 0, 0); m.neuAnfang();
+      for (let i = 0; i < 260; i++) { m.objekt.position.z += tempo * dt; m.bewegung.aktualisiere(dt, z); m.objekt.updateWorldMatrix(true, true); const k = wo('schienbeinL'); if (i > 100) knie.push(wo('schenkelL').sub(k).angleTo(wo('fussL').sub(k)) * 57.3); }
+      let r = 0; for (let i = 2; i < knie.length; i++) r = Math.max(r, Math.abs(knie[i] - 2 * knie[i - 1] + knie[i - 2])); aus[tempo] = r;
+    }
+    return aus;
+  });
+  pruefe('Beine springen bei keinem Tempo', Object.values(ruck).every((r) => r < 8), Object.entries(ruck).map(([t, r]) => `${t} m/s: ${r.toFixed(1)}°`).join(', '));
   pruefe('Füße rutschen beim Auftreten nicht', fuss.rutscht < 0.35 && fuss.tief > -0.02 && fuss.hoch < 0.35, `${fuss.rutscht.toFixed(2)} m/s, Höhe ${fuss.tief.toFixed(2)} bis ${fuss.hoch.toFixed(2)} m`);
 }
 
@@ -421,7 +414,7 @@ async function teilApp() {
 
 try {
   const t0 = Date.now(), dauer = {};
-  const nur = process.argv.slice(2), alle = [teilBeruehrung, teilWeg, teilKamera, teilSturz, teilMara, teilTon, teilSchal, teilApp, teilUltraWeg, teilUltraSturz];
+  const nur = process.argv.slice(2), alle = [teilBeruehrung, teilWeg, teilKamera, teilSturz, teilMara, teilTon, teilSchal, teilApp];
   await Promise.all(alle.filter((f) => !nur.length || nur.includes(f.name.slice(4))).map((f) => f().then(() => { dauer[f.name.slice(4)] = Math.round((Date.now() - t0) / 1000); })));
   console.log('Sekunden:', JSON.stringify(dauer));
   pruefe('Keine Fehlermeldungen', meldungen.length === 0, meldungen.join(' | ').slice(0, 600));

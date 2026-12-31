@@ -102,7 +102,7 @@ export class Spuren {
 
   /** boden = Form des Hangs, tiefe: 1 = frisch, kleiner = schon wieder zugeweht */
   setze(x, z, blick, boden, tiefe = 1) {
-    const e = 0.15, sx = Math.sin(blick), sz = Math.cos(blick), hoch = (a, b) => boden.schnee(a, b);
+    const e = 0.15, sx = Math.sin(blick), sz = Math.cos(blick), hoch = (a, b) => boden.hoehe(a, b);
     const h = hoch(x, z);
     this._z.set(2 * sx * e, hoch(x + sx * e, z + sz * e) - hoch(x - sx * e, z - sz * e), 2 * sz * e).normalize().negate();
     this._x.set(-2 * sz * e, hoch(x - sz * e, z + sx * e) - hoch(x + sz * e, z - sx * e), 2 * sx * e).normalize();

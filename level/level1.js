@@ -89,12 +89,6 @@ export const LEVEL1 = {
     { nach: 118, seite: 5.6,  groesse: 2.8, hoch: 1.5 },
     { nach: 131, seite: 5.0,  groesse: 3.4, hoch: 1.6 },
     { nach: 134, seite: -5.4, groesse: 3.8, hoch: 1.7 },
-    // Blöcke am Fuß der Wand hinter dem Zelt (nurUltra = nur bei der Grafikstufe „Ultra“)
-    { nach: 10.9, seite: -4.3, groesse: 0.75, hoch: 1.1, nurUltra: true },
-    { nach: 12.1, seite: -4.1, groesse: 0.95, hoch: 1.2, nurUltra: true },
-    { nach: 13.5, seite: -4.2, groesse: 0.8,  hoch: 0.9, nurUltra: true },
-    { nach: 14.7, seite: -4.1, groesse: 0.8,  hoch: 1.0, nurUltra: true },
-    { nach: 12.9, seite: -5.1, groesse: 1.0,  hoch: 1.4, nurUltra: true },
   ],
 
   // Eis an den Wänden. Jeder Punkt: [x, z, halbe Breite, Dicke], von oben nach unten.

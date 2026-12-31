@@ -156,9 +156,6 @@ export const HANG = NAH_ANFANG + /* glsl */`
   #endif
   float oben = nW.y + (bau.g - 0.5) * 0.25;
   float kahl = oben + (grob.b - 0.5) * 0.34 + (0.5 - bau.a) * 0.26 + (0.5 - wand.a) * 0.12 + (fleck.a - 0.5) * 0.16;
-  #ifdef ULTRA
-    kahl += vLicht.z * 0.9; // an der Kante liegt immer Schnee (siehe kante.js)
-  #endif
   float fels = smoothstep(0.67, 0.60, kahl);
   fels *= 1.0 - smoothstep(0.78, 0.88, nW.y);
   fels *= 1.0 - treiben;
@@ -216,14 +213,7 @@ export const BLOCK = NAH_ANFANG + /* glsl */`
   // Am Fuß der Felsen ist Schnee angeweht
   vec2 hu = (vWeltOrt.xz - uHoehenFeld.xy) * uHoehenFeld.zw;
   float ueberBoden = abs(hu.x - 0.5) < 0.5 && abs(hu.y - 0.5) < 0.5 ? vWeltOrt.y - textureLod(uHoehen, hu, 0.0).r : 9.0;
-  float bodenEben = 1.0;
-  #ifdef ULTRA
-  // An Wänden bleibt am Fuß kein Schnee liegen: dort gibt es keinen Saum
-  vec2 hx = vec2(0.6 * uHoehenFeld.z, 0.0), hz = vec2(0.0, 0.6 * uHoehenFeld.w);
-  if (ueberBoden < 0.7) bodenEben = 1.2 / length(vec3(textureLod(uHoehen, hu + hx, 0.0).r - textureLod(uHoehen, hu - hx, 0.0).r, 1.2, textureLod(uHoehen, hu + hz, 0.0).r - textureLod(uHoehen, hu - hz, 0.0).r));
-  ueberBoden *= bodenEben;
-  #endif
-  float fuss = 0.04 + 0.30 * clamp(fleck.a * 0.7 + grob.b * 0.4 + nW.y * 0.3 - 0.25, 0.0, 1.0); fuss *= 0.35 + 0.65 * smoothstep(0.0, 0.4, nGrob.y); fuss = (1.0 - smoothstep(fuss * 0.55, fuss, ueberBoden)) * smoothstep(0.66, 0.82, bodenEben); // an senkrechtem Stein nur ein schmaler Saum
+  float fuss = 0.04 + 0.30 * clamp(fleck.a * 0.7 + grob.b * 0.4 + nW.y * 0.3 - 0.25, 0.0, 1.0); fuss *= 0.35 + 0.65 * smoothstep(0.0, 0.4, nGrob.y); fuss = 1.0 - smoothstep(fuss * 0.55, fuss, ueberBoden); // an senkrechtem Stein nur ein schmaler Saum
   weiss = max(weiss, fuss);
   #ifdef ULTRA
   vec3 felsF = felsFarbe(clamp(0.12 + ton.r * 0.66 + (wand.a - 0.5) * 0.18 + (korn.a - 0.5) * 0.55 + (fleck.a - 0.5) * 0.35 + (grob.a - 0.5) * 0.3, 0.0, 1.0), grob.b * 0.45 + fleck.b * 0.55, wand.b * mix(1.0, korn.b, 0.85));
